@@ -165,7 +165,7 @@ A comment justifies a choice the code can't express.
   (`make docs`); edit the schema, not the page. Output columns are described by the
   column registry, written with every run as `columns.json`.
 - Every example in `docs/GETTING_STARTED.md` is executed by a test.
-- The site (`mkdocs.yml`) is built in CI with `--strict`.
+- The site (`zensical.toml`) is built in CI with `--strict`, which fails on missing pages and anchors.
 - Settled choices go in the master plan's decisions with the reason, so they aren't
   re-litigated.
 

@@ -24,7 +24,7 @@ pre-commit install           # fast checks on every commit
 make check     # everything CI runs: formatting, lint, types, clippy, Rust and Python tests
 make fmt       # apply ruff and cargo formatting
 make docs      # regenerate CONFIGURATION.md and STATION.md from the schemas
-mkdocs serve   # preview the documentation site
+zensical serve # preview the documentation site
 ```
 
 A change is done when `make check` passes. CI runs it on Linux with Python 3.12 and

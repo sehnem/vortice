@@ -40,6 +40,7 @@ from .events import (
     RunSummary,
     Warning,
 )
+from .io.facts import Fact, Inspection, inspect, read_facts, read_file
 
 __all__ = [
     "BlockFinished",
@@ -48,8 +49,10 @@ __all__ = [
     "ConfigError",
     "DeploymentPlan",
     "Explanation",
+    "Fact",
     "FitFinished",
     "FitStarted",
+    "Inspection",
     "PeriodError",
     "PeriodFinished",
     "Periods",
@@ -63,8 +66,11 @@ __all__ = [
     "explain",
     "fit",
     "footprint_climatology",
+    "inspect",
     "load",
     "plan",
+    "read_facts",
+    "read_file",
     "run",
     "schema",
     "station",

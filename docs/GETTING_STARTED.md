@@ -233,6 +233,8 @@ print(result.tables["fluxes"].select("period_start", "h", "le"))
 `vortice.run(..., workers=8)` processes blocks of periods in parallel with identical
 results; `on_event=` receives progress events; `vortice.explain(cfg, period)` returns
 what `vortice explain` prints.
+`vortice.inspect(path)` and `vortice.read_facts(path)` describe a data file, and
+`vortice.read_file(path)` returns its records as vortice reads them.
 
 ## Before and after a run
 

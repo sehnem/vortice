@@ -6,6 +6,8 @@ Every reader gives a file's time span (for the index) and its rows: the timestam
 column, then the requested columns as Float64. Text records are kept exactly as
 recorded or dropped whole: a record with the wrong number of fields, or a field that
 is not a number nor a missing-value token, is left out and counted, never guessed at.
+A column in which no field is a number is a text column (a label, a status string):
+it is kept as text, takes no part in that check, and cannot be read as a variable.
 """
 
 from __future__ import annotations
@@ -129,20 +131,28 @@ def _records(
         else pl.col(ts).str.to_datetime(strict=False)
     )
     values = [c for c in names if c != ts]
+    numbers = raw.select(pl.col(c).cast(pl.Float64, strict=False) for c in values)
+    text = {
+        c
+        for c in values
+        if raw[c].null_count() < raw.height and numbers[c].null_count() == numbers.height
+    }
+    numeric = [c for c in values if c not in text]
     parsed = raw.select(
         stamp.cast(pl.Datetime("us")).alias(ts),
-        *(pl.col(c).cast(pl.Float64, strict=False).alias(c) for c in values),
+        *(pl.col(c) if c in text else pl.col(c).cast(pl.Float64, strict=False) for c in values),
     )
-    # A field that is present but not a number makes its record malformed.
+    # A field that is present but not a number makes its record malformed (in a
+    # column that holds numbers; a text column has none).
     bad = pl.lit(False)
-    for c in values:
+    for c in numeric:
         bad = bad | (raw[c].is_not_null() & parsed[c].is_null())
     bad = bad | parsed[ts].is_null()
     keep = parsed.with_columns(_bad=bad).filter(~pl.col("_bad")).drop("_bad")
     dropped = bad_count + (parsed.height - keep.height)
     if dropped:
         warnings.warn(f"{path}: {dropped} malformed record(s) left out", stacklevel=3)
-    return _without_error_code(keep, values)
+    return _without_error_code(keep, numeric)
 
 
 def _without_error_code(df: pl.DataFrame, values: list[str]) -> pl.DataFrame:
@@ -249,7 +259,11 @@ class _TextReader:
 
     def read(self, path: Path, columns: list[str]) -> pl.DataFrame:
         df = self.frame(path)
-        return df.select([self.ts] + [c for c in columns if c in df.columns and c != self.ts])
+        cols = [c for c in columns if c in df.columns and c != self.ts]
+        text = [c for c in cols if df.schema[c] == pl.String]
+        if text:
+            raise ValueError(f"{path}: column(s) {', '.join(text)} hold text, not numbers")
+        return df.select([self.ts, *cols])
 
 
 class Toa5Reader(_TextReader):

@@ -8,6 +8,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
+import vortice
 from vortice.cli import main
 from vortice.io.facts import inspect, read_facts, sniff
 from vortice.station.draft import from_files, from_ghg
@@ -93,6 +94,28 @@ def test_toa5_header(tmp_path: Path):
     assert sniff(p) == "toa5" and f["logger.serial"] == "1234" and f["column.Ux.unit_in"] == "m/s"
 
 
+def test_read_file_returns_the_records_as_vortice_reads_them(tmp_path: Path):
+    p = tmp_path / "x.dat"
+    p.write_text(
+        '"TOA5","CS_120","CR3000","1234","CR3000.Std.32","CPU:ec.CR3","5678","ts_data"\n'
+        '"TIMESTAMP","RECORD","Ux","Uy"\n"TS","RN","m/s","m/s"\n"","","Smp","Smp"\n'
+        '"2024-01-01 10:00:00.1",0,1.5,-0.5\n"2024-01-01 10:00:00.2",1,1.25,"NAN"\n'
+    )
+    i = vortice.inspect(p)
+    assert i.timestamp == "TIMESTAMP" and i.records == 2 and i.step_s == 0.1
+    df = vortice.read_file(p)
+    assert df.columns[0] == "TIMESTAMP" and df.height == 2
+    assert df["Ux"].to_list() == [1.5, 1.25] and df["Uy"].to_list() == [-0.5, None]
+    assert vortice.read_file(p, ["Uy"]).columns == ["TIMESTAMP", "Uy"]
+
+
+def test_read_file_on_parquet_names_its_timestamp_column():
+    p = Path(__file__).parent / "data/ci_cs120/hf/cs120_2025-01-15.parquet"
+    i = vortice.inspect(p)
+    df = vortice.read_file(p, list(i.columns[:2]))
+    assert df.columns == [i.timestamp, *i.columns[:2]] and df.height == i.records
+
+
 def test_from_ghg_into_a_station(tmp_path: Path, capsys):
     from vortice.station.edit import load as load_station
 
@@ -107,3 +130,40 @@ def test_from_ghg_into_a_station(tmp_path: Path, capsys):
     assert {e.id for e in s.station.equipment} >= {"csat3-1449", "csat3-2001"}
     assert main(["station", "from-ghg", str(a), str(b), "--into", str(st)]) == 0
     assert "0 entries added" in capsys.readouterr().out
+
+
+def test_tob3_header_names_the_table_and_the_units(tmp_path: Path):
+    p = tmp_path / "x.dat"
+    p.write_bytes(
+        b'"TOB3","","CR1000X","50885","CR1000X.Std.08.01","CPU:ec.CR1X","44054",'
+        b'"2026-02-10 11:03:56"\r\n'
+        b'"CS_120","100 MSEC","968","231982912","49712","Sec100Usec","0","1","2"\r\n'
+        b'"u","diag","CO2"\r\n"m/s","","mmol/m^3"\r\n"Smp","Smp","Smp"\r\n'
+        b'"IEEE4","UINT2","IEEE4"\r\n\x00\x01\xff'
+    )
+    f = {x.key: x.value for x in read_facts(p)}
+    assert sniff(p) == "tob" and f["logger.table"] == "CS_120" and f["logger.serial"] == "50885"
+    assert f["column.u.unit_in"] == "m/s" and f["column.CO2.unit_in"] == "mmol/m^3"
+    assert "column.diag.unit_in" not in f  # blank: no unit stated
+
+
+def test_tob1_header_names_the_table_and_the_units(tmp_path: Path):
+    p = tmp_path / "x.dat"
+    p.write_bytes(
+        b'"TOB1","CS_111","CR1000","1234","CR1000.Std.32","CPU:met.CR1","999","met"\r\n'
+        b'"SECONDS","NANOSECONDS","RECORD","AirTC_Avg"\r\n"SECONDS","NANOSECONDS","RN","Deg C"\r\n'
+        b'"","","","Avg"\r\n"ULONG","ULONG","ULONG","FP2"\r\n'
+    )
+    f = {x.key: x.value for x in read_facts(p)}
+    assert f["logger.table"] == "met" and f["column.AirTC_Avg.unit_in"] == "Deg C"
+
+
+def test_inspect_takes_the_records_already_read(tmp_path: Path):
+    p = tmp_path / "x.dat"
+    p.write_text(
+        '"TOA5","CS_120","CR3000","1234","CR3000.Std.32","CPU:ec.CR3","5678","ts_data"\n'
+        '"TIMESTAMP","RECORD","Ux"\n"TS","RN","m/s"\n"","","Smp"\n'
+        '"2024-01-01 10:00:00.1",0,1.5\n"2024-01-01 10:00:00.2",1,1.6\n'
+    )
+    frame = vortice.read_file(p)
+    assert vortice.inspect(p, frame) == vortice.inspect(p)

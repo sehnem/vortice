@@ -145,9 +145,12 @@ def _ghg(path: Path) -> list[Fact]:
     return out
 
 
-def _campbell(path: Path, kind: str) -> list[Fact]:
+def _campbell(path: Path) -> list[Fact]:
+    # TOA5 and TOB1: environment, names, units. TOB2 and TOB3 put a table line (its name
+    # first) after the environment, whose last field is then the table's creation time.
+    # The header lines are text even in the binary formats.
     with path.open("rb") as f:
-        lines = [f.readline() for _ in range(3)]
+        lines = [f.readline() for _ in range(4)]
     rows = [next(csv.reader([ln.decode("latin-1").strip()]), []) for ln in lines]
     head = rows[0]
     src = f"{path.name}:header"
@@ -156,10 +159,14 @@ def _campbell(path: Path, kind: str) -> list[Fact]:
     for i, name in enumerate(names, start=1):
         if i < len(head) and head[i]:
             out.append(Fact(name, head[i], src))
-    if head:
+    framed = bool(head) and head[0] in ("TOB2", "TOB3")
+    if framed and rows[1]:
+        out.append(Fact("logger.table", rows[1][0], src))
+    elif head and not framed:
         out.append(Fact("logger.table", head[-1], src))
-    if kind == "toa5" and len(rows) > 2:
-        for col, unit in zip(rows[1], rows[2], strict=False):
+    at = 2 if framed else 1
+    for col, unit in zip(rows[at], rows[at + 1], strict=False):
+        if unit:  # a unit the file leaves blank is not a fact
             out.append(Fact(f"column.{col}.unit_in", unit, f"{path.name}:units row"))
     return out
 
@@ -180,7 +187,7 @@ def read_facts(path: str | Path) -> list[Fact]:
     if kind == "ghg":
         return _ghg(p)
     if kind in ("toa5", "tob"):
-        return _campbell(p, kind)
+        return _campbell(p)
     if kind == "parquet":
         return _parquet(p)
     return []
@@ -195,6 +202,7 @@ class Inspection:
     last: datetime | None
     step_s: float | None
     records: int
+    timestamp: str = "TIMESTAMP"  # the column holding the timestamps
 
 
 def _stream(path: Path, kind: str):
@@ -224,16 +232,36 @@ def _stream(path: Path, kind: str):
     )
 
 
-def inspect(path: str | Path) -> Inspection:
-    """The sniffed format, the columns, the time span and the modal timestamp step."""
-    from .readers import reader_for
+def _read(p: Path, columns: list[str] | None) -> tuple[pl.DataFrame, str, str]:
+    from .readers import _TextReader, reader_for
 
-    p = Path(path)
     kind = sniff(p)
     stream = _stream(p, kind)
     reader = reader_for(stream)
-    df = reader.read(p, _all_columns(p, kind, reader))
-    ts = stream.timestamp.column
+    if columns is None and isinstance(reader, _TextReader):
+        df = reader.frame(p)  # every column, text columns included
+    else:
+        df = reader.read(p, _all_columns(p, kind, reader) if columns is None else columns)
+    return df, kind, stream.timestamp.column
+
+
+def read_file(path: str | Path, columns: list[str] | None = None) -> pl.DataFrame:
+    """A file's records as vortice reads them: the format sniffed from its bytes, the
+    readers' default settings, the timestamp column first, values as recorded.
+    `columns` selects columns (the timestamp is always included); unset: all."""
+    return _read(Path(path), columns)[0]
+
+
+def inspect(path: str | Path, frame: pl.DataFrame | None = None) -> Inspection:
+    """The sniffed format, the columns, the time span and the modal timestamp step.
+    `frame`: the file's records as `read_file(path)` returned them, so a caller that
+    already holds them does not read the file twice."""
+    p = Path(path)
+    if frame is None:
+        df, kind, ts = _read(p, None)
+    else:
+        kind = sniff(p)
+        df, ts = frame, _stream(p, kind).timestamp.column
     first = last = step = None
     if ts in df.columns:
         us = df[ts].drop_nulls().sort().dt.epoch("us").to_numpy()
@@ -244,7 +272,7 @@ def inspect(path: str | Path) -> Inspection:
             values, counts = np.unique(np.diff(us), return_counts=True)
             step = float(values[np.argmax(counts)]) / 1e6
     return Inspection(
-        p, kind, tuple(c for c in df.columns if c != ts), first, last, step, df.height
+        p, kind, tuple(c for c in df.columns if c != ts), first, last, step, df.height, ts
     )
 
 
@@ -256,4 +284,4 @@ def _all_columns(path: Path, kind: str, reader) -> list[str]:
     return []
 
 
-__all__ = ["Fact", "Inspection", "inspect", "read_facts", "sniff"]
+__all__ = ["Fact", "Inspection", "inspect", "read_facts", "read_file", "sniff"]

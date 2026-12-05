@@ -67,8 +67,9 @@ _BODIES = {
     "lone cr": (b'"2025-01-01 00:00:00",1,2\r"2025-01-01 00:00:01",3,4\n', False),
     "padded token": (b'"2025-01-01 00:00:00", NAN,2\n', False),
     "padded number": (b'"2025-01-01 00:00:00", 1,2 \n', False),
-    "text": (b'"2025-01-01 00:00:00",abc,2\n', False),
-    "hex": (b'"2025-01-01 00:00:00",0x10,2\n', False),
+    # A non-number in a column that holds numbers (one with none is a text column).
+    "text": (b'"2025-01-01 00:00:00",abc,2\n"2025-01-01 00:00:01",1,2\n', False),
+    "hex": (b'"2025-01-01 00:00:00",0x10,2\n"2025-01-01 00:00:01",1,2\n', False),
     "bad timestamp": (b'"2025-01-01 00:00:00",1,2\n"garbage",1,2\n', False),
     "quoted delimiter": (b'"2025-01-01 00:00:00","1,5",2\n', False),
     "trailing blank lines": (b'"2025-01-01 00:00:00",1,2\n\n\n', False),
@@ -170,6 +171,36 @@ def test_spliced_truncated_and_long_records_are_left_out(tmp_path: Path):
     r, p = _toa5(tmp_path, "a.dat", body)
     with pytest.warns(UserWarning, match="3 malformed"):
         assert r.read(p, ["H"])["H"].to_list() == [1.0, None, 6.0]
+
+
+def test_a_text_column_keeps_its_records_and_is_not_a_variable(tmp_path: Path):
+    """A label or status column (no field a number) is text: the records stay; a
+    column that holds numbers still loses its malformed records."""
+    p = tmp_path / "a.dat"
+    p.write_text(
+        '"TOA5","","test","0","test","test","0","test"\n'
+        '"TIMESTAMP","H","Status"\n"TS","W/m^2",""\n"","Smp","Smp"\n'
+        '"2022-01-01 00:00:00.1",1,"ok"\n'
+        '"2022-01-01 00:00:00.2",2.2.2,"ok"\n'
+        '"2022-01-01 00:00:00.3",3,"NAN"\n'
+        '"2022-01-01 00:00:00.4",4,"low battery"\n'
+    )
+    r = Toa5Reader(Stream(id="hf", format="toa5", paths=[str(tmp_path)], sampling="10 Hz"))
+    with pytest.warns(UserWarning, match="1 malformed"):
+        frame = r.frame(p)
+    assert frame["H"].to_list() == [1.0, 3.0, 4.0]
+    assert frame["Status"].to_list() == ["ok", None, "low battery"]
+    assert r.read(p, ["H"])["H"].to_list() == [1.0, 3.0, 4.0]
+    with pytest.raises(ValueError, match="Status hold text, not numbers"):
+        r.read(p, ["H", "Status"])
+
+
+def test_a_csv_text_column_is_kept(tmp_path: Path):
+    r, p = _csv(
+        tmp_path, ["TIMESTAMP,u,mode", "2026-01-01 00:00:00,1.0,A", "2026-01-01 00:00:01,1.1,B"]
+    )
+    assert r.frame(p)["mode"].to_list() == ["A", "B"]
+    assert r.read(p, ["u"])["u"].to_list() == [1.0, 1.1]
 
 
 @pytest.mark.parametrize("body", [None, ""])

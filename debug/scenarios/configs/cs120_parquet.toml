@@ -1,0 +1,82 @@
+# CS_120 (CSAT3 + LI-7500 + LI-7700, open path, 10 Hz) read straight from the
+# LabGEE warehouse Parquet partitions. A prototype config: the reference side of the
+# prototype-vs-vortice comparison. Paths are relative to debug/ (run from there).
+
+[site]
+name = "CS_120"
+latitude_deg = -30.431944
+longitude_deg = -53.1825
+altitude_m = 83.0
+canopy_height_m = 0.3
+
+[[instruments]]
+kind = "sonic"
+id = "sonic"
+model = "csat3"
+height_m = 3.0
+north_offset_deg = 90.0
+
+[[instruments]]
+kind = "gas_analyzer"
+id = "irga"
+model = "li7500"
+gases = ["co2", "h2o"]
+height_m = 3.0
+separation_m = { north = -0.2, east = -0.3 }
+
+[[instruments]]
+kind = "gas_analyzer"
+id = "ch4"
+model = "li7700"
+gases = ["ch4"]
+height_m = 3.0
+separation_m = { north = -0.2, east = 0.3 }
+
+[input]
+format = "parquet"
+paths = ["../../../warehouse/data/site=CS_120/stream=hf_ec"]
+pattern = "year=2025/part-202501*.parquet"
+frequency_hz = 10
+timestamp = { column = "TIMESTAMP", reference = "end", timezone = "UTC-03:00" }
+
+[input.variables]
+u     = { column = "u",   instrument = "sonic", units = "m s-1" }
+v     = { column = "v",   instrument = "sonic", units = "m s-1" }
+w     = { column = "w",   instrument = "sonic", units = "m s-1" }
+ts    = { column = "TS",  instrument = "sonic", units = "degC" }
+co2   = { column = "CO2", instrument = "irga", units = "mmol m-3", quantity = "molar_density" }
+h2o   = { column = "H2O", instrument = "irga", units = "mmol m-3", quantity = "molar_density" }
+ch4   = { column = "CH4", instrument = "ch4",  units = "mmol m-3", quantity = "molar_density" }
+air_t = { column = "Temp_LI7500",    instrument = "irga", units = "degC" }
+air_p = { column = "Pressao_LI7500", instrument = "irga", units = "kPa" }
+diag_75 = { column = "Diag_LI7500" }
+diag_77 = { column = "Diag_LI7700" }
+
+[[input.user_variables]]
+name = "rssi_77"
+column = "RSSI"
+instrument = "ch4"
+
+[processing]
+averaging_period = "30min"
+wpl = "point_by_point"
+timelag = { method = "covariance_max" }
+random_uncertainty = { method = "finkelstein_sims_01" }
+footprint = { model = "kljun_04" }
+
+[qc.tests.non_steady_wind]
+enabled = true
+[qc.tests.skewness_kurtosis]
+enabled = true
+[qc.tests.amplitude_resolution]
+enabled = true
+[qc.tests.dropouts]
+enabled = true
+[qc.tests.discontinuities]
+enabled = true
+[qc.tests.timelag]
+enabled = true
+
+[output]
+path = "out/ref/cs120_parquet"
+formats = ["parquet"]

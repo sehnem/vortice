@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+site_name: vortice
+site_description: Eddy-covariance processing, raw high-frequency data to fluxes
+repo_url: https://github.com/sehnem/vortice
+edit_uri: edit/main/docs/
+docs_dir: docs
+strict: true
+exclude_docs: |
+  PROGRESS.md
+nav:
+  - Home: index.md
+  - Getting started: GETTING_STARTED.md
+  - Configuration reference: CONFIGURATION.md
+  - Station reference: STATION.md
+  - Despiking: DESPIKING.md
+  - Contributing: CONTRIBUTING.md
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.instant
+    - search.highlight
+  palette:
+    - scheme: default
+      toggle: { icon: material/brightness-7, name: Dark mode }
+    - scheme: slate
+      toggle: { icon: material/brightness-4, name: Light mode }
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.highlight
+  - pymdownx.superfences

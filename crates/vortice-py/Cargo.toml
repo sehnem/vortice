@@ -1,0 +1,16 @@
+[package]
+name = "vortice-py"
+description = "Python bindings for vortice-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+vortice-core = { path = "../vortice-core" }
+pyo3 = { version = "0.30", features = ["abi3-py312"] }
+numpy = "0.30"

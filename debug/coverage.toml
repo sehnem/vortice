@@ -1,0 +1,641 @@
+# Options exercised by oracle scenarios (plan 13, VAL-9), up to three each.
+# Written by `python -m oracle.coverage`; do not edit.
+
+[options]
+"processing:filters.records[].above=false" = [
+    "cs120_record_filter",
+]
+"processing:kind=processing" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:output.formats[]=parquet" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:output.tables[]=biomet" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:output.tables[]=user_variables" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.ambient.pressure[]=air_pressure" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.ambient.pressure[]=altitude" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.ambient.pressure[]=biomet" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.ambient.temperature[]=air_temperature" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.ambient.temperature[]=biomet" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.ambient.temperature[]=sonic" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.boundary_periods=skip" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.clock.apply=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.detrending.method=block_average" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.detrending.method=exponential" = [
+    "cs120_exponential",
+]
+"processing:processing.detrending.method=linear" = [
+    "cs120_linear_detrend",
+    "cs120_linear_window",
+    "cs120_massman_linear",
+]
+"processing:processing.detrending.method=running_mean" = [
+    "cs120_running_mean",
+]
+"processing:processing.drift.method=linear" = [
+    "mamiraua_drift",
+]
+"processing:processing.drift.method=none" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.duplicates=first" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.fast_temperature.use=substitute" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.footprint.model=hsieh_00" = [
+    "cs120_hsieh",
+]
+"processing:processing.footprint.model=kljun_04" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.footprint.model=kormann_meixner_01" = [
+    "cs120_fp_km01",
+]
+"processing:processing.footprint.model=none" = [
+    "cs120_fp_none",
+]
+"processing:processing.footprint.strict=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.footprint.strict=true" = [
+    "cs120_fp_strict",
+]
+"processing:processing.logbook.invalid=remove" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.logbook.suspect=flag" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.missing_samples=records" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.numerics=sequential" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.random_uncertainty.integral_time_scale=cross_0" = [
+    "cs120_ru_fs_cross0",
+]
+"processing:processing.random_uncertainty.integral_time_scale=cross_e" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.random_uncertainty.integral_time_scale=full_integral" = [
+    "cs120_ru_ml_full",
+]
+"processing:processing.random_uncertainty.method=finkelstein_sims_01" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.random_uncertainty.method=mahrt_98" = [
+    "cs120_ru_mahrt",
+]
+"processing:processing.random_uncertainty.method=mann_lenschow_94" = [
+    "cs120_ru_mann_lenschow",
+    "cs120_ru_ml_full",
+]
+"processing:processing.rotation.method=double" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.rotation.method=planar_fit" = [
+    "cs120_planar_fit",
+]
+"processing:processing.rotation.method=triple" = [
+    "cs120_triple",
+]
+"processing:processing.rotation.planar_fit.fill=clockwise" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.rotation.planar_fit.sectors[].exclude=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.rotation.planar_fit.subtract_b0=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.series.*.method=step" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.sonic.angle_of_attack=nakai_06" = [
+    "cs120_gill_r3_aoa",
+]
+"processing:processing.sonic.angle_of_attack=nakai_12" = [
+    "cs120_gill_wm_aoa",
+    "cs120_gill_wm_aoa_bug",
+]
+"processing:processing.sonic.angle_of_attack=none" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.sonic.cross_wind=auto" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.sonic.cross_wind=on" = [
+    "cs120_metek_cross_wind",
+]
+"processing:processing.sonic.humidity=van_dijk_04" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.storage.method=auto" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.timelag.fallback=nominal" = [
+    "cs120_attack_angle",
+    "cs120_covmax_stochastic",
+    "cs120_csv",
+]
+"processing:processing.timelag.fallback=none" = [
+    "cs120_covmax_edge",
+]
+"processing:processing.timelag.low_snr.enabled=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.timelag.method=covariance_max" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:processing.timelag.method=nominal" = [
+    "cs120_timelag_nominal",
+]
+"processing:processing.timelag.method=none" = [
+    "cs120_timelag_none",
+]
+"processing:processing.timelag.method=optimization" = [
+    "cs120_lag_optimization",
+    "mamiraua_lag_optimization",
+]
+"processing:processing.timelag.stochastic_detrend=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_csv",
+]
+"processing:processing.timelag.stochastic_detrend=true" = [
+    "cs120_covmax_stochastic",
+]
+"processing:processing.wpl=none" = [
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+    "mamiraua_day",
+]
+"processing:processing.wpl=point_by_point" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.detection_limit.enabled=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.scheme=foken_03" = [
+    "cs120_qc_foken",
+]
+"processing:qc.scheme=goeckede_06" = [
+    "cs120_qc_goeckede",
+]
+"processing:qc.scheme=mauder_foken_04" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.scheme=none" = [
+    "cs120_qc_none",
+]
+"processing:qc.tests.absolute_limits.enabled=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.absolute_limits.filter=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.amplitude_resolution.enabled=false" = [
+    "gr100_toa5",
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+]
+"processing:qc.tests.amplitude_resolution.enabled=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.attack_angle.enabled=false" = [
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+    "cs120_csv",
+]
+"processing:qc.tests.attack_angle.enabled=true" = [
+    "cs120_attack_angle",
+]
+"processing:qc.tests.discontinuities.enabled=false" = [
+    "gr100_toa5",
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+]
+"processing:qc.tests.discontinuities.enabled=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.dropouts.enabled=false" = [
+    "gr100_toa5",
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+]
+"processing:qc.tests.dropouts.enabled=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.kurtosis_index.enabled=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.kurtosis_index.feed_flags=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.longest_gap.enabled=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.longest_gap.feed_flags=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.non_steady_wind.enabled=false" = [
+    "gr100_toa5",
+]
+"processing:qc.tests.non_steady_wind.enabled=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.repeated_values.enabled=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.repeated_values.feed_flags=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.skewness_kurtosis.enabled=false" = [
+    "gr100_toa5",
+]
+"processing:qc.tests.skewness_kurtosis.enabled=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.spikes.enabled=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.spikes.filter=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.spikes.method=vickers_mahrt_97" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:qc.tests.timelag.enabled=false" = [
+    "gr100_toa5",
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+]
+"processing:qc.tests.timelag.enabled=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:spectral.correct_ghg_block_average=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:spectral.correct_ghg_block_average=true" = [
+    "mamiraua_li7550",
+]
+"processing:spectral.correct_ghg_zero_order_hold=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:spectral.correct_ghg_zero_order_hold=true" = [
+    "mamiraua_li7550",
+]
+"processing:spectral.high_frequency=fratini_12" = [
+    "cs120_fratini",
+]
+"processing:spectral.high_frequency=horst_97" = [
+    "cs120_horst",
+]
+"processing:spectral.high_frequency=ibrom_07" = [
+    "cs120_ibrom",
+]
+"processing:spectral.high_frequency=massman_00" = [
+    "cs120_massman",
+    "cs120_massman_linear",
+]
+"processing:spectral.high_frequency=moncrieff_97" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:spectral.high_frequency=none" = [
+    "cs120_spectral_hf_none",
+    "cs120_spectral_none",
+]
+"processing:spectral.in_situ.restore_sonic_cospectrum=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:spectral.in_situ.separation=cross_and_vertical" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:spectral.low_frequency=analytic" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"processing:spectral.low_frequency=none" = [
+    "cs120_spectral_lf_none",
+    "cs120_spectral_none",
+]
+"processing:spectral.ogive.enabled=false" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:equipment[].kind=gas_analyzer" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:equipment[].kind=sonic" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:equipment[].sonic.axis_reference=spar" = [
+    "cs120_gill_wm_aoa_bug",
+    "cs120_gill_wm_boost",
+]
+"station:equipment[].sonic.w_boost_bug=true" = [
+    "cs120_gill_wm_aoa_bug",
+    "cs120_gill_wm_boost",
+]
+"station:equipment[].sonic.wind_format=uvw" = [
+    "cs120_gill_wm_aoa_bug",
+    "cs120_gill_wm_boost",
+]
+"station:kind=station" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:log[].checks.*.cleaning=false" = [
+    "mamiraua_drift",
+]
+"station:log[].event=installation" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:log[].positions.*.north_reference=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:log[].variables.*.aggregate=sum" = [
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+]
+"station:log[].variables.*.quantity=mixing_ratio" = [
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+    "mamiraua_day",
+]
+"station:log[].variables.*.quantity=molar_density" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:log[].variables.*.quantity=mole_fraction" = [
+    "mamiraua_mole_fraction",
+]
+"station:log[].variables.*.role=air_pressure" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:log[].variables.*.role=air_temperature" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:log[].variables.*.role=cell_pressure" = [
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+    "mamiraua_day",
+]
+"station:log[].variables.*.role=cell_temperature" = [
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+    "mamiraua_day",
+]
+"station:log[].variables.*.role=cell_temperature_in" = [
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+    "mamiraua_day",
+]
+"station:log[].variables.*.role=cell_temperature_out" = [
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+    "mamiraua_day",
+]
+"station:log[].variables.*.role=diagnostic" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:log[].variables.*.role=gas" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:log[].variables.*.role=global_radiation" = [
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+]
+"station:log[].variables.*.role=longwave_in" = [
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+]
+"station:log[].variables.*.role=ppfd" = [
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+]
+"station:log[].variables.*.role=relative_humidity" = [
+    "mamiraua_biomet",
+    "mamiraua_biomet_utc",
+]
+"station:log[].variables.*.role=sonic_temperature" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:log[].variables.*.role=user" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:log[].variables.*.role=wind_u" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:log[].variables.*.role=wind_v" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:log[].variables.*.role=wind_w" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:series[].quantity=canopy_height" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:streams[].format=csv" = [
+    "cs120_csv",
+]
+"station:streams[].format=ghg" = [
+    "cs120_ghg",
+]
+"station:streams[].format=parquet" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:streams[].format=toa5" = [
+    "cs120_toa5",
+    "gr100_toa5",
+]
+"station:streams[].has_header=true" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]
+"station:streams[].timestamp.reference=end" = [
+    "cs120_attack_angle",
+    "cs120_covmax_edge",
+    "cs120_covmax_stochastic",
+]

@@ -1,0 +1,79 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "vortice"
+version = "0.1.0"
+description = "Eddy-covariance processing: raw high-frequency data to fluxes"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+authors = [{ name = "Josué M. Sehnem" }]
+requires-python = ">=3.12"
+keywords = ["eddy covariance", "micrometeorology", "fluxes", "flux tower"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Atmospheric Science",
+]
+dependencies = [
+    "numpy>=2.0",
+    "polars>=1.20",
+    "pydantic>=2.7",
+    "tomli-w>=1.0",
+    "tomlkit>=0.13",
+]
+
+[project.optional-dependencies]
+# Campbell Scientific TOB1/TOB2/TOB3 binaries (the `tob` package of tob-conversor).
+tob = ["tob>=0.1"]
+
+[project.scripts]
+vortice = "vortice.cli:main"
+
+[project.urls]
+Documentation = "https://sehnem.github.io/vortice/"
+Repository = "https://github.com/sehnem/vortice"
+Issues = "https://github.com/sehnem/vortice/issues"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "hypothesis>=6",
+    "ruff==0.17.6",
+    "ty==1.1.0",
+    "maturin>=1.7,<2",
+    "pre-commit>=4",
+]
+docs = ["mkdocs-material>=9.5"]
+
+[tool.maturin]
+python-source = "python"
+module-name = "vortice._core"
+manifest-path = "crates/vortice-py/Cargo.toml"
+features = ["pyo3/extension-module"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["debug/stores", "debug/scenarios/generated"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# Math typography in docstrings (minus sign, multiplication sign, en dash).
+allowed-confusables = ["−", "×", "–", "σ", "ρ", "α"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ty.environment]
+python-version = "3.12"
+
+[tool.ruff.lint.isort]
+known-first-party = ["vortice"]

@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Fast checks on every commit: `pre-commit install`. Clippy and the tests run in CI
+# and in `make check`.
+default_install_hook_types: [pre-commit]
+exclude: ^(debug/(stores|fixtures|scenarios/generated)/|tests/data/.*\.(csv|parquet)$)
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-merge-conflict
+      - id: check-toml
+      - id: check-yaml
+      - id: check-json
+      - id: check-added-large-files
+        args: [--maxkb=4096]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+        files: ^(python|tests)/
+      - id: ruff-format
+        files: ^(python|tests)/
+
+  - repo: local
+    hooks:
+      - id: spdx
+        name: SPDX license line
+        entry: python3 scripts/check_spdx.py
+        language: system
+        types_or: [python, rust]
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --all --
+        language: system
+        types: [rust]
+      - id: ty
+        name: ty check
+        entry: .venv/bin/ty check --python .venv python
+        language: system
+        files: ^python/
+        types_or: [python, pyi]
+        pass_filenames: false

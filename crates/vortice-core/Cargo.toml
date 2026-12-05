@@ -1,0 +1,11 @@
+[package]
+name = "vortice-core"
+description = "vortice compute kernels: pure Rust, slices in, plain values out"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+[dev-dependencies]

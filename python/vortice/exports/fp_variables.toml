@@ -1,0 +1,495 @@
+# Vendored: the FP-Standard base names, units and descriptions (see `source`).
+# Regenerated from the AmeriFlux page's PDF; do not edit by hand.
+source = "AmeriFlux Data Variables, https://ameriflux.lbl.gov/data/aboutdata/data-variables/ (PDF generated 2018-11-16), Table 1 base names"
+
+[variables.TIMESTAMP_START]
+units = "YYYYMMDDHHMM"
+description = "ISO timestamp start of averaging period (up to a 12-digit integer as specified by the data's temporal"
+
+[variables.TIMESTAMP_END]
+units = "YYYYMMDDHHMM"
+description = "ISO timestamp end of averaging period (up to a 12-digit integer as specified by the data's temporal"
+
+[variables.DBH]
+units = "cm"
+description = "Diameter of tree measured at breast height (1.3m) with continuous dendrometers"
+
+[variables.LEAF_WET]
+units = "%"
+description = "Leaf wetness, range 0-100"
+
+[variables.SAP_DT]
+units = "deg C"
+description = "Difference of probes temperature for sapflow measurements"
+
+[variables.SAP_FLOW]
+units = "mmolH2O m-2 s-1"
+description = "Sap flow"
+
+[variables.STEMFLOW]
+units = "mm"
+description = "Excess precipitation that drains from outlying branches and leaves and is channeled through the stems"
+
+[variables.T_BOLE]
+units = "deg C"
+description = "Bole temperature"
+
+[variables.T_CANOPY]
+units = "deg C"
+description = "Temperature of the canopy and/or surface underneath the sensor"
+
+[variables.THROUGHFALL]
+units = "mm"
+description = "Excess precipitation that passes directly through a canopy or drips from wet leaves to the ground"
+
+[variables.FC_SSITC_TEST]
+units = "adimensional"
+description = "Results of the Steady State and Integral Turbulence Characteristics for FC according to Foken et al"
+
+[variables.FCH4_SSITC_TEST]
+units = "adimensional"
+description = "Results of the Steady State and Integral Turbulence Characteristics for FCH4 according to Foken et al"
+
+[variables.FETCH_70]
+units = "m"
+description = "Distance at which footprint cumulative probability is 70%"
+
+[variables.FETCH_80]
+units = "m"
+description = "Distance at which footprint cumulative probability is 80%"
+
+[variables.FETCH_90]
+units = "m"
+description = "Distance at which footprint cumulative probability is 90%"
+
+[variables.FETCH_FILTER]
+units = "adimensional"
+description = "Footprint quality flag (i.e., 0, 1): 0 and 1 indicate data measured when wind coming from direction that"
+
+[variables.FETCH_MAX]
+units = "m"
+description = "Distance at which footprint contribution is maximum"
+
+[variables.FN2O_SSITC_TEST]
+units = "adimensional"
+description = "Results of the Steady State and Integral Turbulence Characteristics for FN2O according to Foken et al"
+
+[variables.FNO_SSITC_TEST]
+units = "adimensional"
+description = "Results of the Steady State and Integral Turbulence Characteristics for FNO according to Foken et al"
+
+[variables.FNO2_SSITC_TEST]
+units = "adimensional"
+description = "Results of the Steady State and Integral Turbulence Characteristics for FNO2 according to Foken et al"
+
+[variables.FO3_SSITC_TEST]
+units = "adimensional"
+description = "Results of the Steady State and Integral Turbulence Characteristics for FO3 according to Foken et al"
+
+[variables.CH4]
+units = "nmolCH4 mol-1"
+description = "Methane (CH4) mole fraction in wet air"
+
+[variables.CO]
+units = "nmolCO mol-1"
+description = "Carbon Monoxide (CO) mole fraction in wet air"
+
+[variables.CO2]
+units = "µmolCO2 mol-1"
+description = "Carbon Dioxide (CO2) mole fraction in wet air"
+
+[variables.CO2C13]
+units = "‰ (permil)"
+description = "Stable isotopic composition of CO2 - C13 (i.e., d13C of CO2)"
+
+[variables.CO2_SIGMA]
+units = "µmolCO2 mol-1"
+description = "Standard deviation of carbon dioxide mole fraction in wet air"
+
+[variables.FC]
+units = "µmolCO2 m-2 s-1"
+description = "Carbon Dioxide (CO2) turbulent flux (no storage correction)"
+
+[variables.FCH4]
+units = "nmolCH4 m-2 s-1"
+description = "Methane (CH4) turbulent flux (no storage correction)"
+
+[variables.FN2O]
+units = "nmolN2O m-2 s-1"
+description = "Nitrous oxide (N2O) turbulent flux (no storage correction)"
+
+[variables.FNO]
+units = "nmolNO m-2 s-1"
+description = "Nitric oxide (NO) turbulent flux (no storage correction)"
+
+[variables.FNO2]
+units = "nmolNO2 m-2 s-1"
+description = "Nitrogen dioxide (NO2) turbulent flux (no storage correction)"
+
+[variables.FO3]
+units = "nmolO3 m-2 s-1"
+description = "Ozone (O3) turbulent flux (no storage correction)"
+
+[variables.H2O]
+units = "mmolH2O mol-1"
+description = "Water (H2O) vapor mole fraction"
+
+[variables.H2O_SIGMA]
+units = "mmolH2O mol-1"
+description = "Standard deviation of water vapor mole fraction"
+
+[variables.N2O]
+units = "nmolN2O mol-1"
+description = "Nitrous Oxide (N2O) mole fraction in wet air"
+
+[variables.NO]
+units = "nmolNO mol-1"
+description = "Nitric oxide (NO) mole fraction in wet air"
+
+[variables.NO2]
+units = "nmolNO2 mol-1"
+description = "Nitrogen dioxide (NO2) mole fraction in wet air"
+
+[variables.O3]
+units = "nmolO3 mol-1"
+description = "Ozone (O3) mole fraction in wet air"
+
+[variables.SC]
+units = "µmolCO2 m-2 s-1"
+description = "CO2 storage flux"
+
+[variables.SCH4]
+units = "nmolCH4 m-2 s-1"
+description = "Methane (CH4) storage flux"
+
+[variables.SN2O]
+units = "nmolN2O m-2 s-1"
+description = "Nitrous oxide (N2O) storage flux"
+
+[variables.SNO]
+units = "nmolNO m-2 s-1"
+description = "Nitric oxide (NO) storage flux"
+
+[variables.SNO2]
+units = "nmolNO2 m-2 s-1"
+description = "Nitrogen dioxide (NO2) storage flux"
+
+[variables.SO2]
+units = "nmolSO2 mol-1"
+description = "Sulfur Dioxide (SO2) mole fraction in wet air"
+
+[variables.SO3]
+units = "nmolO3 m-2 s-1"
+description = "Ozone (O3) storage flux"
+
+[variables.G]
+units = "W m-2"
+description = "Soil heat flux"
+
+[variables.H]
+units = "W m-2"
+description = "Sensible heat turbulent flux (no storage correction)"
+
+[variables.H_SSITC_TEST]
+units = "adimensional"
+description = "Results of the Steady State and Integral Turbulence Characteristics for H according to Foken et al 2004"
+
+[variables.LE]
+units = "W m-2"
+description = "Latent heat turbulent flux (no storage correction)"
+
+[variables.LE_SSITC_TEST]
+units = "adimensional"
+description = "Results of the Steady State and Integral Turbulence Characteristics for LE according to Foken et al"
+
+[variables.SB]
+units = "W m-2"
+description = "Heat storage flux in biomass"
+
+[variables.SG]
+units = "W m-2"
+description = "Heat storage flux in the soil above the soil heat fluxes measurement"
+
+[variables.SH]
+units = "W m-2"
+description = "Heat storage flux in the air"
+
+[variables.SLE]
+units = "W m-2"
+description = "Latent heat storage flux"
+
+[variables.PA]
+units = "kPa"
+description = "Atmospheric pressure"
+
+[variables.PBLH]
+units = "m"
+description = "Planetary boundary layer height"
+
+[variables.RH]
+units = "%"
+description = "Relative humidity, range 0-100"
+
+[variables.T_SONIC]
+units = "deg C"
+description = "Sonic temperature"
+
+[variables.T_SONIC_SIGMA]
+units = "deg C"
+description = "Standard deviation of sonic temperature"
+
+[variables.TA]
+units = "deg C"
+description = "Air temperature"
+
+[variables.VPD]
+units = "hPa"
+description = "Vapor Pressure Deficit"
+
+[variables.D_SNOW]
+units = "cm"
+description = "Snow depth"
+
+[variables.P]
+units = "mm"
+description = "Precipitation"
+
+[variables.P_RAIN]
+units = "mm"
+description = "Rainfall"
+
+[variables.P_SNOW]
+units = "mm"
+description = "Snowfall"
+
+[variables.RUNOFF]
+units = "mm"
+description = "Run off"
+
+[variables.ALB]
+units = "%"
+description = "Albedo, range 0-100"
+
+[variables.APAR]
+units = "µmol m-2 s-1"
+description = "Absorbed PAR"
+
+[variables.FAPAR]
+units = "%"
+description = "Fraction of absorbed PAR, range 0-100"
+
+[variables.FIPAR]
+units = "%"
+description = "Fraction of intercepted PAR, range 0-100"
+
+[variables.LW_BC_IN]
+units = "W m-2"
+description = "Longwave radiation, below canopy incoming"
+
+[variables.LW_BC_OUT]
+units = "W m-2"
+description = "Longwave radiation, below canopy outgoing"
+
+[variables.LW_IN]
+units = "W m-2"
+description = "Longwave radiation, incoming"
+
+[variables.LW_OUT]
+units = "W m-2"
+description = "Longwave radiation, outgoing"
+
+[variables.NDVI]
+units = "adimensional"
+description = "Normalized Difference Vegetation Index"
+
+[variables.NETRAD]
+units = "W m-2"
+description = "Net radiation"
+
+[variables.PPFD_BC_IN]
+units = "µmolPhoton m-2 s-1"
+description = "Photosynthetic photon flux density, below canopy incoming"
+
+[variables.PPFD_BC_OUT]
+units = "µmolPhoton m-2 s-1"
+description = "Photosynthetic photon flux density, below canopy outgoing"
+
+[variables.PPFD_DIF]
+units = "µmolPhoton m-2 s-1"
+description = "Photosynthetic photon flux density, diffuse incoming"
+
+[variables.PPFD_DIR]
+units = "µmolPhoton m-2 s-1"
+description = "Photosynthetic photon flux density, direct incoming"
+
+[variables.PPFD_IN]
+units = "µmolPhoton m-2 s-1"
+description = "Photosynthetic photon flux density, incoming"
+
+[variables.PPFD_OUT]
+units = "µmolPhoton m-2 s-1"
+description = "Photosynthetic photon flux density, outgoing"
+
+[variables.PRI]
+units = "adimensional"
+description = "Photochemical Reflectance Index"
+
+[variables.R_UVA]
+units = "W m-2"
+description = "UVA radiation, incoming"
+
+[variables.R_UVB]
+units = "W m-2"
+description = "UVB radiation, incoming"
+
+[variables.SPEC_NIR_IN]
+units = "µmolPhoton m-2 s-1"
+description = "Radiation (near infra-red band), incoming"
+
+[variables.SPEC_NIR_OUT]
+units = "µmolPhoton m-2 s-1"
+description = "Radiation (near infra-red band), outgoing"
+
+[variables.SPEC_NIR_REFL]
+units = "adimensional"
+description = "Reflectance (near infra-red band)"
+
+[variables.SPEC_PRI_REF_IN]
+units = "µmolPhoton m-2 s-1"
+description = "Radiation for PRI reference band (e.g., 570 nm), incoming"
+
+[variables.SPEC_PRI_REF_OUT]
+units = "µmolPhoton m-2 s-1"
+description = "Radiation for PRI reference band (e.g., 570 nm), outgoing"
+
+[variables.SPEC_PRI_REF_REFL]
+units = "adimensional"
+description = "Reflectance for PRI reference band (e.g., 570 nm)"
+
+[variables.SPEC_PRI_TGT_IN]
+units = "µmolPhoton m-2 s-1"
+description = "Radiation for PRI target band (e.g., 531 nm), incoming"
+
+[variables.SPEC_PRI_TGT_OUT]
+units = "µmolPhoton m-2 s-1"
+description = "Radiation for PRI target band (e.g., 531 nm), outgoing"
+
+[variables.SPEC_PRI_TGT_REFL]
+units = "adimensional"
+description = "Reflectance for PRI target band (e.g., 531 nm)"
+
+[variables.SPEC_RED_IN]
+units = "µmolPhoton m-2 s-1"
+description = "Radiation (red band), incoming"
+
+[variables.SPEC_RED_OUT]
+units = "µmolPhoton m-2 s-1"
+description = "Radiation (red band), outgoing"
+
+[variables.SPEC_RED_REFL]
+units = "adimensional"
+description = "Reflectance (red band)"
+
+[variables.SW_BC_IN]
+units = "W m-2"
+description = "Shortwave radiation, below canopy incoming"
+
+[variables.SW_BC_OUT]
+units = "W m-2"
+description = "Shortwave radiation, below canopy outgoing"
+
+[variables.SW_DIF]
+units = "W m-2"
+description = "Shortwave radiation, diffuse incoming"
+
+[variables.SW_DIR]
+units = "W m-2"
+description = "Shortwave radiation, direct incoming"
+
+[variables.SW_IN]
+units = "W m-2"
+description = "Shortwave radiation, incoming"
+
+[variables.SW_OUT]
+units = "W m-2"
+description = "Shortwave radiation, outgoing"
+
+[variables.SWC]
+units = "%"
+description = "Soil water content (volumetric), range 0-100"
+
+[variables.SWP]
+units = "kPa"
+description = "Soil water potential"
+
+[variables.TS]
+units = "deg C"
+description = "Soil temperature"
+
+[variables.TSN]
+units = "deg C"
+description = "Snow temperature"
+
+[variables.TW]
+units = "deg C"
+description = "Water temperature"
+
+[variables.WTD]
+units = "m"
+description = "Water table depth"
+
+[variables.MO_LENGTH]
+units = "m"
+description = "Monin-Obukhov length"
+
+[variables.TAU]
+units = "kg m-1 s-2"
+description = "Momentum flux"
+
+[variables.TAU_SSITC_TEST]
+units = "adimensional"
+description = "Results of the Steady State and Integral Turbulence Characteristics for TAU according to Foken et al"
+
+[variables.U_SIGMA]
+units = "m s-1"
+description = "Standard deviation of velocity fluctuations (towards main-wind direction after coordinates rotation)"
+
+[variables.USTAR]
+units = "m s-1"
+description = "Friction velocity"
+
+[variables.V_SIGMA]
+units = "m s-1"
+description = "Standard deviation of lateral velocity fluctuations (cross main-wind direction after coordinates rotation)"
+
+[variables.W_SIGMA]
+units = "m s-1"
+description = "Standard deviation of vertical velocity fluctuations"
+
+[variables.WD]
+units = "Decimal degrees"
+description = "Wind direction"
+
+[variables.WS]
+units = "m s-1"
+description = "Wind speed"
+
+[variables.WS_MAX]
+units = "m s-1"
+description = "maximum WS in the averaging period"
+
+[variables.ZL]
+units = "adimensional"
+description = "Monin-Obukhov Stability"
+
+[variables.GPP]
+units = "µmolCO2 m-2 s-1"
+description = "Gross Primary Productivity"
+
+[variables.NEE]
+units = "µmolCO2 m-2 s-1"
+description = "Net Ecosystem Exchange"
+
+[variables.RECO]
+units = "µmolCO2 m-2 s-1"
+description = "Ecosystem Respiration"

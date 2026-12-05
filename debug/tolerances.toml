@@ -1,0 +1,92 @@
+# Tolerances for oracle.compare. First matching rule wins; stage and quantity are
+# shell-style globs. A value passes when |a-b| <= atol OR |a-b|/max(|a|,|b|) <= rtol
+# (or both are NaN).
+#
+# Why these tiers. vortice does not copy the prototype's accumulation order (the prototype sums
+# left-to-right for parity with an older engine; vortice may use pairwise or
+# compensated sums, which are more accurate). Sums of 18 000 samples then differ in
+# the last few bits, ~1e-13 relative, and the pipeline amplifies that a little at each
+# stage. Counts and flags are integers and must match exactly: a spike count off by
+# one is a real difference (often a threshold tie) and goes in known_differences.toml
+# with its explanation, never into a looser rule here.
+#
+# Tighten, don't loosen. A rule may only get looser with a note saying which
+# measured difference forced it.
+
+# --- Integers: counts, flags, sample lags --------------------------------------
+[[rule]]
+stage = "screening"
+quantity = "*"
+rtol = 0.0
+atol = 0.0
+
+[[rule]]
+stage = "diagnostics"
+quantity = "*"
+rtol = 0.0
+atol = 0.0
+
+[[rule]]
+stage = "qc"
+quantity = "*"
+rtol = 0.0
+atol = 0.0
+
+[[rule]]
+stage = "timelag"
+quantity = "samples.*"
+rtol = 0.0
+atol = 0.0
+
+[[rule]]
+stage = "timelag"
+quantity = "default_used.*"
+rtol = 0.0
+atol = 0.0
+
+# --- Statistics of the signals -------------------------------------------------
+[[rule]]
+stage = "*_stats"
+quantity = "*"
+rtol = 1e-10
+atol = 1e-12
+
+# Higher moments divide small numbers; one bit in the variance shows more here.
+[[rule]]
+stage = "*_stats"
+quantity = "kur.*"
+rtol = 1e-8
+atol = 1e-12
+
+[[rule]]
+stage = "*_stats"
+quantity = "skw.*"
+rtol = 1e-8
+atol = 1e-12
+
+# --- Derived per-period quantities ---------------------------------------------
+[[rule]]
+stage = "flux_l*"
+quantity = "*"
+rtol = 1e-9
+atol = 1e-12
+
+[[rule]]
+stage = "spectral_factors"
+quantity = "*"
+rtol = 1e-9
+atol = 1e-12
+
+# Iterative / root-finding models: the result is only as exact as their stopping rule.
+[[rule]]
+stage = "footprint"
+quantity = "*"
+rtol = 1e-6
+atol = 1e-9
+
+# --- Everything else -----------------------------------------------------------
+[[rule]]
+stage = "*"
+quantity = "*"
+rtol = 1e-9
+atol = 1e-12

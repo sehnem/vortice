@@ -1,0 +1,75 @@
+# Mamirauá (CSAT3B + LI-7200 closed path + LI-7700, 10 Hz, SmartFlux) read straight
+# from the LabGEE warehouse Parquet partitions. A prototype config: the reference side
+# of the prototype-vs-vortice comparison. Installation values from the GHG metadata
+# (warehouse catalog: separations and tube in cm/mm there). Paths are relative to debug/.
+
+[site]
+name = "Mamiraua"
+latitude_deg = -2.834483
+longitude_deg = -65.007065
+altitude_m = 64.7
+canopy_height_m = 30.0
+
+[[instruments]]
+kind = "sonic"
+id = "sonic"
+model = "csat3b"
+height_m = 40.0
+north_offset_deg = 90.0
+
+[[instruments]]
+kind = "gas_analyzer"
+id = "irga"
+model = "li7200"
+gases = ["co2", "h2o"]
+height_m = 40.0
+separation_m = { north = -0.10 }
+tube = { length_m = 1.0, diameter_m = 0.005334, flow_rate_lpm = 10.8 }
+
+[[instruments]]
+kind = "gas_analyzer"
+id = "ch4"
+model = "li7700"
+gases = ["ch4"]
+height_m = 40.0
+separation_m = { north = -0.20, east = 0.20 }
+
+[input]
+format = "parquet"
+paths = ["../../../warehouse/data/site=Mamiraua/stream=hf_ec"]
+pattern = "year=2025/part-2025010*.parquet"
+frequency_hz = 10
+timestamp = { column = "TIMESTAMP", reference = "end", timezone = "UTC-04:00" }
+
+[input.variables]
+u      = { column = "U (m/s)", instrument = "sonic", units = "m s-1" }
+v      = { column = "V (m/s)", instrument = "sonic", units = "m s-1" }
+w      = { column = "W (m/s)", instrument = "sonic", units = "m s-1" }
+ts     = { column = "T (C)",   instrument = "sonic", units = "degC" }
+co2    = { column = "CO2 dry(umol/mol)", instrument = "irga", units = "umol mol-1", quantity = "mixing_ratio" }
+h2o    = { column = "H2O dry(mmol/mol)", instrument = "irga", units = "mmol mol-1", quantity = "mixing_ratio" }
+ch4    = { column = "CH4 (mmol/m^3)", instrument = "ch4", units = "mmol m-3", quantity = "molar_density" }
+cell_t = { column = "Cell Temperature (C)", instrument = "irga", units = "degC" }
+int_t_1 = { column = "Temperature In (C)", instrument = "irga", units = "degC" }
+int_t_2 = { column = "Temperature Out (C)", instrument = "irga", units = "degC" }
+int_p  = { column = "Total Pressure (kPa)", instrument = "irga", units = "kPa" }
+air_t  = { column = "CH4 Temperature", instrument = "ch4", units = "degC" }
+air_p  = { column = "CH4 Pressure", instrument = "ch4", units = "kPa" }
+diag_72 = { column = "Diagnostic Value" }
+diag_77 = { column = "CH4 Diagnostic Value" }
+anemometer_diagnostic = { column = "Anemometer Diagnostics" }
+
+[processing]
+averaging_period = "30min"
+timelag = { method = "covariance_max" }
+random_uncertainty = { method = "finkelstein_sims_01" }
+footprint = { model = "kljun_04" }
+
+[qc.tests.non_steady_wind]
+enabled = true
+[qc.tests.skewness_kurtosis]
+enabled = true
+
+[output]
+path = "out/ref/mamiraua_parquet"
+formats = ["parquet"]

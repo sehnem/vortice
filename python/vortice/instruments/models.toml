@@ -1,0 +1,361 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Instrument model table (plan 04, STN-13). Values are the reference implementation's;
+# their datasheet citations are pending (OD2).
+#
+# Sonics: `north_adjust_deg` brings the model's own axis convention to a common
+# right-handed frame for wind direction; `frame` names a transformation of the wind
+# components (`gill_axis`: +30° when the unit reports in its axis reference rather
+# than the spar; `gill_r2`: the R2's fixed −30° mirror; `flip_v`: v changes sign).
+# Path lengths in m; the time constant is 1 / `time_constant_hz` (sonics) or
+# `time_constant_s`. Cross-wind correction of the sonic temperature (Liu et al. 2001):
+# coefficients from the transducer half-angle `cross_wind_angle_deg`, or literal
+# `cross_wind_a/b/c`; `cross_wind_on_board` when the sonic corrects it itself;
+# `cross_wind_default` when the correction is on unless the processing says otherwise.
+# `angle_of_attack`: the Nakai calibration that applies to the model.
+# `diagnostic_ok_codes`: anemometer diagnostic values besides 0 that mean good data.
+# `gas_head`: an integrated sonic's analyzer head; the unit then fills a sonic and an
+# analyzer position at once.
+
+[hs_50]
+kind = "sonic"
+diagnostic_ok_codes = [10, 11]
+firm = "gill"
+frame = "gill_axis"
+path_length_vertical_m = 0.125
+path_length_horizontal_m = 0.11
+time_constant_hz = 50
+output_rate_hz = 50
+cross_wind_angle_deg = 48.75
+
+[hs_100]
+kind = "sonic"
+diagnostic_ok_codes = [10, 11]
+firm = "gill"
+frame = "gill_axis"
+path_length_vertical_m = 0.125
+path_length_horizontal_m = 0.11
+time_constant_hz = 100
+output_rate_hz = 100
+cross_wind_angle_deg = 48.75
+
+[r2]
+kind = "sonic"
+firm = "gill"
+frame = "gill_r2"
+path_length_vertical_m = 0.125
+path_length_horizontal_m = 0.11
+time_constant_hz = 50
+output_rate_hz = 50
+cross_wind_a = [1.5, 0.0, 0.0]
+cross_wind_b = [3.0, 0.0, 0.0]
+cross_wind_c = [0.0, 0.0, 0.0]
+cross_wind_default = true
+angle_of_attack = "nakai_06"
+
+[r3_50]
+kind = "sonic"
+firm = "gill"
+frame = "gill_axis"
+path_length_vertical_m = 0.125
+path_length_horizontal_m = 0.11
+time_constant_hz = 50
+output_rate_hz = 50
+cross_wind_angle_deg = 45.0
+angle_of_attack = "nakai_06"
+
+[r3_100]
+kind = "sonic"
+firm = "gill"
+frame = "gill_axis"
+path_length_vertical_m = 0.125
+path_length_horizontal_m = 0.11
+time_constant_hz = 100
+output_rate_hz = 100
+cross_wind_angle_deg = 45.0
+angle_of_attack = "nakai_06"
+
+[r3a_100]
+kind = "sonic"
+firm = "gill"
+frame = "gill_axis"
+path_length_vertical_m = 0.125
+path_length_horizontal_m = 0.11
+time_constant_hz = 100
+output_rate_hz = 100
+cross_wind_angle_deg = 45.0
+angle_of_attack = "nakai_06"
+
+[wm]
+kind = "sonic"
+diagnostic_ok_codes = [10, 11]
+firm = "gill"
+frame = "gill_axis"
+path_length_vertical_m = 0.125
+path_length_horizontal_m = 0.11
+time_constant_hz = 32
+output_rate_hz = 40
+cross_wind_angle_deg = 45.0
+angle_of_attack = "nakai_12"
+
+[wmpro]
+kind = "sonic"
+diagnostic_ok_codes = [10, 11]
+firm = "gill"
+frame = "gill_axis"
+path_length_vertical_m = 0.125
+path_length_horizontal_m = 0.11
+time_constant_hz = 40
+output_rate_hz = 40
+cross_wind_angle_deg = 45.0
+angle_of_attack = "nakai_12"
+
+[usoni3_classa_mp]
+kind = "sonic"
+firm = "metek"
+north_adjust_deg = 90.0
+path_length_vertical_m = 0.131
+path_length_horizontal_m = 0.099
+time_constant_hz = 30
+output_rate_hz = 30
+cross_wind_a = [1.0, 0.625, 0.625]
+cross_wind_b = [0.5, 0.875, 0.875]
+cross_wind_c = [0.0, 0.4330127018922193, -0.4330127018922193]
+
+[usoni3_cage_mp]
+kind = "sonic"
+firm = "metek"
+north_adjust_deg = 90.0
+path_length_vertical_m = 0.131
+path_length_horizontal_m = 0.099
+time_constant_hz = 30
+output_rate_hz = 30
+cross_wind_a = [1.0, 0.625, 0.625]
+cross_wind_b = [0.5, 0.875, 0.875]
+cross_wind_c = [0.0, 0.4330127018922193, -0.4330127018922193]
+
+[usa1_standard]
+kind = "sonic"
+firm = "metek"
+frame = "flip_v"
+path_length_vertical_m = 0.131
+path_length_horizontal_m = 0.099
+time_constant_hz = 25
+output_rate_hz = 40
+cross_wind_a = [1.0, 0.625, 0.625]
+cross_wind_b = [0.5, 0.875, 0.875]
+cross_wind_c = [0.0, 0.4330127018922193, -0.4330127018922193]
+note = "vpath_length_m/hpath_length_m marked 'to be verified' in the Fortran source"
+
+[usa1_fast]
+kind = "sonic"
+firm = "metek"
+frame = "flip_v"
+path_length_vertical_m = 0.131
+path_length_horizontal_m = 0.099
+time_constant_hz = 50
+output_rate_hz = 50
+cross_wind_a = [1.0, 0.625, 0.625]
+cross_wind_b = [0.5, 0.875, 0.875]
+cross_wind_c = [0.0, 0.4330127018922193, -0.4330127018922193]
+note = "vpath_length_m/hpath_length_m marked 'to be verified' in the Fortran source"
+
+[csat3]
+kind = "sonic"
+firm = "csi"
+north_adjust_deg = -180.0
+path_length_vertical_m = 0.115
+path_length_horizontal_m = 0.058
+time_constant_hz = 60
+output_rate_hz = 60
+cross_wind_on_board = true
+
+[csat3b]
+kind = "sonic"
+firm = "csi"
+north_adjust_deg = -180.0
+path_length_vertical_m = 0.115
+path_length_horizontal_m = 0.058
+time_constant_hz = 60
+output_rate_hz = 60
+cross_wind_on_board = true
+
+[81000]
+kind = "sonic"
+firm = "young"
+north_adjust_deg = -90.0
+path_length_vertical_m = 0.15
+time_constant_hz = 40
+output_rate_hz = 160
+cross_wind_angle_deg = 45.0
+
+[81000v]
+kind = "sonic"
+firm = "young"
+north_adjust_deg = -90.0
+path_length_vertical_m = 0.15
+time_constant_hz = 40
+output_rate_hz = 160
+cross_wind_angle_deg = 45.0
+
+[81000re]
+kind = "sonic"
+firm = "young"
+north_adjust_deg = -90.0
+path_length_vertical_m = 0.15
+time_constant_hz = 40
+output_rate_hz = 160
+cross_wind_angle_deg = 45.0
+
+[81000vre]
+kind = "sonic"
+firm = "young"
+north_adjust_deg = -90.0
+path_length_vertical_m = 0.15
+time_constant_hz = 40
+output_rate_hz = 160
+cross_wind_angle_deg = 45.0
+
+[generic_sonic]
+kind = "sonic"
+firm = "other_sonic"
+
+[irgason]
+kind = "sonic"
+firm = "csi"
+north_adjust_deg = -180.0
+path_length_vertical_m = 0.115
+path_length_horizontal_m = 0.058
+time_constant_hz = 60
+cross_wind_on_board = true
+gas_head = "irgason_ga"
+
+# The IRGASON's open-path analyzer head, co-located with its sonic (plan 15, S5).
+# Its optical path and time constant are not in the reference tables: a station
+# using it declares them (`[[instrument_models]]` with base = "irgason_ga").
+[irgason_ga]
+kind = "gas_analyzer"
+firm = "csi"
+path_type = "open"
+
+[li6262]
+kind = "gas_analyzer"
+firm = "licor"
+path_type = "closed"
+path_length_vertical_m = 0.152
+path_length_horizontal_m = 0.013
+time_constant_s = 0.1
+
+[li7000]
+kind = "gas_analyzer"
+firm = "licor"
+path_type = "closed"
+path_length_vertical_m = 0.152
+path_length_horizontal_m = 0.0095
+time_constant_s = 0.1
+
+[li7200]
+kind = "gas_analyzer"
+firm = "licor"
+path_type = "closed"
+diagnostics = "li7200"
+path_length_vertical_m = 0.127
+path_length_horizontal_m = 0.0127
+time_constant_s = 0.1
+
+[li7200rs]
+kind = "gas_analyzer"
+firm = "licor"
+path_type = "closed"
+diagnostics = "li7200"
+path_length_vertical_m = 0.127
+path_length_horizontal_m = 0.0127
+time_constant_s = 0.1
+
+[li7500]
+kind = "gas_analyzer"
+firm = "licor"
+path_type = "open"
+path_length_vertical_m = 0.127
+path_length_horizontal_m = 0.0095
+time_constant_s = 0.1
+
+[li7500a]
+kind = "gas_analyzer"
+firm = "licor"
+path_type = "open"
+path_length_vertical_m = 0.127
+path_length_horizontal_m = 0.0095
+time_constant_s = 0.1
+
+[li7500rs]
+kind = "gas_analyzer"
+firm = "licor"
+path_type = "open"
+path_length_vertical_m = 0.127
+path_length_horizontal_m = 0.0095
+time_constant_s = 0.1
+
+[li7500ds]
+kind = "gas_analyzer"
+firm = "licor"
+path_type = "open"
+path_length_vertical_m = 0.127
+path_length_horizontal_m = 0.0095
+time_constant_s = 0.1
+
+[li7700]
+kind = "gas_analyzer"
+firm = "licor"
+path_type = "open"
+diagnostics = "li7700"
+path_length_vertical_m = 0.5
+path_length_horizontal_m = 0.0635
+time_constant_s = 0.1
+
+[generic_open_path]
+kind = "gas_analyzer"
+firm = "other_irga"
+path_type = "open"
+
+[generic_closed_path]
+kind = "gas_analyzer"
+firm = "other_irga"
+path_type = "closed"
+
+[open_path_krypton]
+kind = "gas_analyzer"
+firm = "other_irga"
+path_type = "open"
+krypton_lyman = true
+
+[open_path_lyman]
+kind = "gas_analyzer"
+firm = "other_irga"
+path_type = "open"
+krypton_lyman = true
+
+[closed_path_krypton]
+kind = "gas_analyzer"
+firm = "other_irga"
+path_type = "closed"
+krypton_lyman = true
+
+[closed_path_lyman]
+kind = "gas_analyzer"
+firm = "other_irga"
+path_type = "closed"
+krypton_lyman = true
+[li6252]
+kind = "gas_analyzer"
+firm = "licor"
+path_type = "closed"
+
+[li820]
+kind = "gas_analyzer"
+firm = "licor"
+path_type = "closed"
+
+[li840]
+kind = "gas_analyzer"
+firm = "licor"
+path_type = "closed"

@@ -1,0 +1,26 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+target/
+
+# Oracle stores and generated scenario configs: regenerated, large, machine-specific.
+debug/stores/
+debug/reports/
+debug/scenarios/generated/
+
+# Python package build artifacts
+python/vortice/_core*.so
+*.egg-info/
+dist/
+
+# Maintainers' design plans and development log: kept outside the repository.
+plans/
+docs/PROGRESS.md
+
+# Local benchmark record and fixtures (debug/fixtures/ is ignored in debug/.gitignore).
+debug/bench.log
+
+# Documentation site build
+site/

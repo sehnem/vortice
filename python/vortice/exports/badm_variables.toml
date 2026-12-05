@@ -1,0 +1,260 @@
+# Vendored: BADM groups and variables vortice exports (see `source`). Do not edit by hand.
+source = "AmeriFlux BADM standards, https://ameriflux.lbl.gov/data/badm/badm-standards/<GROUP> (read 2026-12-04; per-group 'last updated' dates below). Only the groups vortice writes; INST_MODEL lists only the values confirmed so far."
+
+[groups.LOCATION]
+updated = "2021-01-19"
+variables = [
+    "LOCATION_LAT",
+    "LOCATION_LONG",
+    "LOCATION_ELEV",
+    "LOCATION_DATE_START",
+    "LOCATION_COMMENT",
+]
+
+[groups.UTC_OFFSET]
+updated = "2021-01-19"
+variables = [
+    "UTC_OFFSET",
+    "UTC_OFFSET_DATE_START",
+    "UTC_OFFSET_COMMENT",
+]
+
+[groups.HEIGHTC]
+updated = "2026-07-14"
+variables = [
+    "HEIGHTC",
+    "HEIGHTC_SPP",
+    "HEIGHTC_VEGTYPE",
+    "HEIGHTC_STATISTIC",
+    "HEIGHTC_STATISTIC_METHOD",
+    "HEIGHTC_STATISTIC_NUMBER",
+    "HEIGHTC_U",
+    "HEIGHTC_U_SPP",
+    "HEIGHTC_U_VEGTYPE",
+    "HEIGHTC_U_STATISTIC",
+    "HEIGHTC_U_STATISTIC_METHOD",
+    "HEIGHTC_U_STATISTIC_NUMBER",
+    "HEIGHTC_APPROACH",
+    "HEIGHTC_DATE",
+    "HEIGHTC_DATE_START",
+    "HEIGHTC_DATE_END",
+    "HEIGHTC_DATE_UNC",
+    "HEIGHTC_COMMENT",
+]
+
+[groups.LAI]
+updated = "2026-07-14"
+variables = [
+    "LAI",
+    "LAI_TYPE",
+    "LAI_CANOPY_TYPE",
+    "LAI_SPP",
+    "LAI_VEGTYPE",
+    "LAI_STATISTIC",
+    "LAI_STATISTIC_METHOD",
+    "LAI_STATISTIC_NUMBER",
+    "LAI_CLUMP",
+    "LAI_METHOD",
+    "LAI_APPROACH",
+    "LAI_DATE",
+    "LAI_DATE_START",
+    "LAI_DATE_END",
+    "LAI_DATE_UNC",
+    "LAI_COMMENT",
+]
+
+[groups.INST]
+updated = "2021-03-02"
+variables = [
+    "INST_MODEL",
+    "INST_SN",
+    "INST_DATE",
+    "INST_DATE_UNC",
+    "INST_COMMENT",
+    "INST_FIRMWARE",
+    "INST_SAMPLING_INT",
+    "INST_AVERAGING_INT",
+    "INST_HEAT",
+    "INST_SHIELDING",
+    "INST_ASPIRATION",
+    "INST_SA_OFFSET_NORTH",
+    "INST_SA_WIND_FORMAT",
+    "INST_SA_GILL_ALIGN",
+    "INST_GA_CP_FILTERS",
+    "INST_GA_CP_TUBE_LENGTH",
+    "INST_GA_CP_TUBE_IN_DIAM",
+    "INST_GA_CP_TUBE_MAT",
+    "INST_GA_CP_TUBE_THERM",
+    "INST_GA_CP_FLOW_RATE",
+    "INST_GA_CP_MFC",
+    "INST_GA_OP_AZIM_MOUNT",
+    "INST_GA_OP_VERT_MOUNT",
+]
+model_values_seen = [
+    "GA_CP-LI-COR LI-7200",
+    "GA_OP-LI-COR LI-7500",
+    "SA-Gill R3-50",
+    "SA-Campbell CSAT-3",
+]
+
+[groups.DM_PLANTING]
+updated = "2021-03-02"
+variables = [
+    "DM_PLANTING",
+    "DM_DATE",
+    "DM_DATE_START",
+    "DM_DATE_END",
+    "DM_SURF",
+    "DM_SURF_MEAS_UNC",
+    "DM_DATE_UNC",
+    "DM_COMMENT",
+]
+options = [
+    "Planting live trees",
+    "Planting live shrubs",
+    "Planting live crops",
+    "Planting live grasses",
+    "Planting other live plants",
+    "Sowing tree seeds",
+    "Sowing shrub trees",
+    "Sowing crop seeds",
+    "Sowing grass seeds",
+    "Sowing other seeds",
+    "Other",
+]
+
+[groups.DM_AGRICULTURE]
+updated = "2021-03-02"
+variables = [
+    "DM_AGRICULTURE",
+    "DM_DATE",
+    "DM_DATE_START",
+    "DM_DATE_END",
+    "DM_SURF",
+    "DM_SURF_MEAS_UNC",
+    "DM_DATE_UNC",
+    "DM_COMMENT",
+]
+options = [
+    "Harvest",
+    "Crop residue management",
+    "Other",
+]
+
+[groups.DM_TILL]
+updated = "2021-03-02"
+variables = [
+    "DM_TILL",
+    "DM_DATE",
+    "DM_DATE_START",
+    "DM_DATE_END",
+    "DM_SURF",
+    "DM_SURF_MEAS_UNC",
+    "DM_DATE_UNC",
+    "DM_COMMENT",
+]
+options = [
+    "Conventional",
+    "Ridge till",
+    "Scarification",
+    "Stripe till",
+    "Conservation",
+    "Other",
+]
+
+[groups.DM_FERT_M]
+updated = "2021-03-02"
+variables = [
+    "DM_FERT_M",
+    "DM_DATE",
+    "DM_DATE_START",
+    "DM_DATE_END",
+    "DM_SURF",
+    "DM_SURF_MEAS_UNC",
+    "DM_DATE_UNC",
+    "DM_COMMENT",
+]
+options = [
+    "K",
+    "N",
+    "P",
+    "Lime",
+    "Other",
+]
+
+[groups.DM_WATER]
+updated = "2021-03-02"
+variables = [
+    "DM_WATER",
+    "DM_DATE",
+    "DM_DATE_START",
+    "DM_DATE_END",
+    "DM_SURF",
+    "DM_SURF_MEAS_UNC",
+    "DM_DATE_UNC",
+    "DM_COMMENT",
+]
+options = [
+    "Drainage",
+    "Irrigation",
+    "Human induced flooding",
+    "Other",
+]
+
+[groups.DM_FIRE]
+updated = "2021-03-02"
+variables = [
+    "DM_FIRE",
+    "DM_DATE",
+    "DM_DATE_START",
+    "DM_DATE_END",
+    "DM_SURF",
+    "DM_SURF_MEAS_UNC",
+    "DM_DATE_UNC",
+    "DM_COMMENT",
+]
+options = [
+    "Accidental human induced burn",
+    "Accidental human induced underburn",
+    "Nature induced burn",
+    "Nature induced underburn",
+    "Prescribed human induced burn",
+    "Prescribed human induced underburn",
+    "Other",
+]
+
+[groups.DM_GRAZE]
+updated = "2021-03-02"
+variables = [
+    "DM_GRAZE",
+    "DM_DATE",
+    "DM_DATE_START",
+    "DM_DATE_END",
+    "DM_SURF",
+    "DM_SURF_MEAS_UNC",
+    "DM_DATE_UNC",
+    "DM_COMMENT",
+]
+options = [
+    "Cattle",
+    "Goat",
+    "Sheep",
+    "Other",
+]
+
+[groups.DM_GENERAL]
+updated = "2021-03-02"
+variables = [
+    "DM_GENERAL",
+    "DM_DATE",
+    "DM_DATE_START",
+    "DM_DATE_END",
+    "DM_SURF",
+    "DM_SURF_MEAS_UNC",
+    "DM_DATE_UNC",
+    "DM_COMMENT",
+]
+options = [
+    "Undisturbed",
+    "Other",
+]

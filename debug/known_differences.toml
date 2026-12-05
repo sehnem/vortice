@@ -1,0 +1,138 @@
+# Accepted differences between the prototype (reference) and vortice (candidate).
+#
+# Every entry is a decision, not a convenience: it names what differs, where, and why
+# vortice's value is the one to keep (or why the difference is a floating-point tie
+# that neither side gets "right"). oracle.compare reports matching failures as
+# "known" instead of "fail".
+#
+# Fields: stage, quantity (globs), periods (optional list of period starts; omit for
+# every period), missing_only (optional: only where vortice has no such quantity),
+# reason (required), plan (the plan item that owns it).
+#
+# Example:
+#
+# [[difference]]
+# stage = "screening"
+# quantity = "spikes.co2"
+# periods = [2025-01-15T01:30:00]
+# reason = "Floating-point tie in the despiking run-merging: the sample sits exactly at the threshold; the prototype and vortice sum the window in a different order."
+# plan = "plans/07-statistics-and-screening.md#S3"
+
+[[difference]]
+stage = "*_stats"
+quantity = "nlines"
+reason = "A field the reference carries in every statistics snapshot and never sets (always 0). vortice has no such field."
+plan = "plans/13-validation-and-debug.md"
+
+[[difference]]
+stage = "*_stats"
+quantity = "daytime"
+reason = "The reference fills `daytime` into its raw statistics object late, at the QC stage; vortice reports it with the QC results (plan 11, QC-8), where the comparison checks it."
+plan = "plans/11-qc-uncertainty-storage-footprint.md"
+
+[[difference]]
+stage = "*"
+quantity = "*.gas4"
+missing_only = true
+reason = "The reference reports −1 (its 'absent' code) for slots a station doesn't have. vortice reports only the variables that exist."
+plan = "plans/02-data-model.md"
+
+[[difference]]
+stage = "*"
+quantity = "*.cell_t"
+missing_only = true
+reason = "The reference reports −1 (its 'absent' code) for slots a station doesn't have. vortice reports only the variables that exist."
+plan = "plans/02-data-model.md"
+
+[[difference]]
+stage = "*"
+quantity = "*.int_t_1"
+missing_only = true
+reason = "The reference reports −1 (its 'absent' code) for slots a station doesn't have. vortice reports only the variables that exist."
+plan = "plans/02-data-model.md"
+
+[[difference]]
+stage = "*"
+quantity = "*.int_t_2"
+missing_only = true
+reason = "The reference reports −1 (its 'absent' code) for slots a station doesn't have. vortice reports only the variables that exist."
+plan = "plans/02-data-model.md"
+
+[[difference]]
+stage = "*"
+quantity = "*.int_p"
+missing_only = true
+reason = "The reference reports −1 (its 'absent' code) for slots a station doesn't have. vortice reports only the variables that exist."
+plan = "plans/02-data-model.md"
+
+[[difference]]
+stage = "qc"
+quantity = "st_flg.v"
+reason = "The reference fills flag slots that no test defines with -9999 (no data). vortice reports only the flags a test produces."
+plan = "plans/11-qc-uncertainty-storage-footprint.md"
+
+[[difference]]
+stage = "qc"
+quantity = "st_flg.w"
+reason = "The reference fills flag slots that no test defines with -9999 (no data). vortice reports only the flags a test produces."
+plan = "plans/11-qc-uncertainty-storage-footprint.md"
+
+[[difference]]
+stage = "qc"
+quantity = "st_flg.gas4"
+reason = "The reference fills flag slots that no test defines with -9999 (no data). vortice reports only the flags a test produces."
+plan = "plans/11-qc-uncertainty-storage-footprint.md"
+
+[[difference]]
+stage = "qc"
+quantity = "dt_flg.v"
+reason = "The reference fills flag slots that no test defines with -9999 (no data). vortice reports only the flags a test produces."
+plan = "plans/11-qc-uncertainty-storage-footprint.md"
+
+[[difference]]
+stage = "qc"
+quantity = "dt_flg.co2"
+reason = "The reference fills flag slots that no test defines with -9999 (no data). vortice reports only the flags a test produces."
+plan = "plans/11-qc-uncertainty-storage-footprint.md"
+
+[[difference]]
+stage = "qc"
+quantity = "dt_flg.h2o"
+reason = "The reference fills flag slots that no test defines with -9999 (no data). vortice reports only the flags a test produces."
+plan = "plans/11-qc-uncertainty-storage-footprint.md"
+
+[[difference]]
+stage = "qc"
+quantity = "dt_flg.ch4"
+reason = "The reference fills flag slots that no test defines with -9999 (no data). vortice reports only the flags a test produces."
+plan = "plans/11-qc-uncertainty-storage-footprint.md"
+
+[[difference]]
+stage = "qc"
+quantity = "dt_flg.n2o"
+reason = "The reference fills flag slots that no test defines with -9999 (no data). vortice reports only the flags a test produces."
+plan = "plans/11-qc-uncertainty-storage-footprint.md"
+
+[[difference]]
+stage = "qc"
+quantity = "dt_flg.gas4"
+reason = "The reference fills flag slots that no test defines with -9999 (no data). vortice reports only the flags a test produces."
+plan = "plans/11-qc-uncertainty-storage-footprint.md"
+
+[[difference]]
+stage = "*"
+quantity = "tc_cov_tl_*"
+reason = "w with a closed-path analyzer's cell temperature at each gas's lag (Ibrom et al. 2007). The reference attaches cell temperature, pressure and thermistor columns to no instrument when they come from its own config, so this covariance never applies there (NaN); vortice ties them to the analyzer's position and computes it, as the closed-path density terms need. Same code as the H2O side covariance, which matches."
+plan = "plans/09-fluxes.md"
+
+[[difference]]
+stage = "flux_l*"
+quantity = "Hi_*"
+reason = "The sensible heat in the analyzer's cell at each gas's lag, ρcp·cov(w, Tcell): see tc_cov_tl_*."
+plan = "plans/09-fluxes.md"
+
+[[difference]]
+stage = "*"
+quantity = "h2ocov_tl_*"
+reason = "w with a closed path's H2O at another gas's lag. The reference takes it with BLAS dot and NumPy's pairwise sums, whose order depends on the NumPy/BLAS build; vortice sums left to right like every other covariance. They agree to ~1e-12, inside the tolerance; listed so a larger gap is noticed."
+plan = "plans/09-fluxes.md"

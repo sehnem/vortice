@@ -1,0 +1,7 @@
+{
+ "format_version": 1,
+ "writer": "prototype",
+ "commit": "bef81072272dcb44baf3045a5b2a802de54fca30",
+ "scenario": "cs120_day",
+ "periods": "2025-01-15T12:00 to 2025-01-15T13:30"
+}

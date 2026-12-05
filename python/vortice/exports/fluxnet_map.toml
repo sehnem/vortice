@@ -1,0 +1,242 @@
+# Native columns → FP-Standard base names (fp_variables.toml), with the conversion to
+# the standard's unit: `scale` multiplies, `offset` is added after. `{g}` stands for
+# a gas variable; `species` limits a gas entry to one species. Data, not code
+# (plan 12, OUT-7).
+
+[[column]]
+fp = "FC"
+table = "fluxes"
+native = "{g}_flux"
+species = "co2"
+
+[[column]]
+fp = "FCH4"
+table = "fluxes"
+native = "{g}_flux"
+species = "ch4"
+scale = 1000.0  # µmol → nmol
+
+[[column]]
+fp = "FN2O"
+table = "fluxes"
+native = "{g}_flux"
+species = "n2o"
+scale = 1000.0
+
+[[column]]
+fp = "FC_SSITC_TEST"
+table = "fluxes"
+native = "qc_{g}_flux"
+species = "co2"
+
+[[column]]
+fp = "FCH4_SSITC_TEST"
+table = "fluxes"
+native = "qc_{g}_flux"
+species = "ch4"
+
+[[column]]
+fp = "FN2O_SSITC_TEST"
+table = "fluxes"
+native = "qc_{g}_flux"
+species = "n2o"
+
+[[column]]
+fp = "SC"
+table = "fluxes"
+native = "{g}_strg"
+species = "co2"
+
+[[column]]
+fp = "SCH4"
+table = "fluxes"
+native = "{g}_strg"
+species = "ch4"
+scale = 1000.0
+
+[[column]]
+fp = "SN2O"
+table = "fluxes"
+native = "{g}_strg"
+species = "n2o"
+scale = 1000.0
+
+[[column]]
+fp = "CO2"
+table = "fluxes"
+native = "{g}_mole_fraction"
+species = "co2"
+
+[[column]]
+fp = "H2O"
+table = "fluxes"
+native = "{g}_mole_fraction"
+species = "h2o"
+
+[[column]]
+fp = "CH4"
+table = "fluxes"
+native = "{g}_mole_fraction"
+species = "ch4"
+scale = 1000.0
+
+[[column]]
+fp = "N2O"
+table = "fluxes"
+native = "{g}_mole_fraction"
+species = "n2o"
+scale = 1000.0
+
+[[column]]
+fp = "H"
+table = "fluxes"
+native = "h"
+
+[[column]]
+fp = "H_SSITC_TEST"
+table = "fluxes"
+native = "qc_h"
+
+[[column]]
+fp = "LE"
+table = "fluxes"
+native = "le"
+
+[[column]]
+fp = "LE_SSITC_TEST"
+table = "fluxes"
+native = "qc_le"
+
+[[column]]
+fp = "SH"
+table = "fluxes"
+native = "h_strg"
+
+[[column]]
+fp = "SLE"
+table = "fluxes"
+native = "le_strg"
+
+[[column]]
+fp = "TAU"
+table = "fluxes"
+native = "tau"
+
+[[column]]
+fp = "TAU_SSITC_TEST"
+table = "fluxes"
+native = "qc_tau"
+
+[[column]]
+fp = "USTAR"
+table = "fluxes"
+native = "ustar"
+
+[[column]]
+fp = "MO_LENGTH"
+table = "fluxes"
+native = "monin_obukhov_length"
+
+[[column]]
+fp = "ZL"
+table = "fluxes"
+native = "zeta"
+
+[[column]]
+fp = "WS"
+table = "fluxes"
+native = "wind_speed"
+
+[[column]]
+fp = "WS_MAX"
+table = "fluxes"
+native = "max_wind_speed"
+
+[[column]]
+fp = "WD"
+table = "fluxes"
+native = "wind_dir"
+
+[[column]]
+fp = "TA"
+table = "fluxes"
+native = "air_temperature"
+offset = -273.15  # K → °C
+
+[[column]]
+fp = "T_SONIC"
+table = "fluxes"
+native = "sonic_temperature"
+offset = -273.15
+
+[[column]]
+fp = "PA"
+table = "fluxes"
+native = "air_pressure"
+scale = 0.001  # Pa → kPa
+
+[[column]]
+fp = "RH"
+table = "fluxes"
+native = "rh"
+
+[[column]]
+fp = "VPD"
+table = "fluxes"
+native = "vpd"
+scale = 0.01  # Pa → hPa
+
+[[column]]
+fp = "FETCH_MAX"
+table = "fluxes"
+native = "footprint_peak"
+
+[[column]]
+fp = "FETCH_70"
+table = "fluxes"
+native = "footprint_x70"
+
+[[column]]
+fp = "FETCH_80"
+table = "fluxes"
+native = "footprint_x80"
+
+[[column]]
+fp = "FETCH_90"
+table = "fluxes"
+native = "footprint_x90"
+
+[[column]]
+fp = "U_SIGMA"
+table = "statistics"
+native = "{wind_u}_stdev"
+
+[[column]]
+fp = "V_SIGMA"
+table = "statistics"
+native = "{wind_v}_stdev"
+
+[[column]]
+fp = "W_SIGMA"
+table = "statistics"
+native = "{wind_w}_stdev"
+
+[[column]]
+fp = "T_SONIC_SIGMA"
+table = "statistics"
+native = "{sonic_temperature}_stdev"
+
+[[column]]
+fp = "SW_IN"
+table = "biomet"
+native = "rg"
+
+[[column]]
+fp = "LW_IN"
+table = "biomet"
+native = "lwin"
+
+[[column]]
+fp = "PPFD_IN"
+table = "biomet"
+native = "ppfd"

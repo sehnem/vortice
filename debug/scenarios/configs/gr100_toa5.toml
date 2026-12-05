@@ -1,0 +1,55 @@
+# GR_100 (Goioxim), one Campbell TOA5 file from the warehouse raw-cache fixtures.
+# A reader scenario: the installation is not yet documented (the warehouse catalog
+# has no metadata for the site), so the columns are read as a CSAT3 sonic and an
+# open-path LI-7500-like analyzer (IRGASON-style output, mg/m3 and g/m3). The values
+# test reading TOA5 and the pipeline on it, not the site's fluxes.
+
+[site]
+name = "GR_100"
+latitude_deg = -25.5
+longitude_deg = -52.0
+altitude_m = 800.0
+canopy_height_m = 0.5
+
+[[instruments]]
+kind = "sonic"
+id = "sonic"
+model = "csat3"
+height_m = 3.0
+
+[[instruments]]
+kind = "gas_analyzer"
+id = "irga"
+model = "li7500"
+gases = ["co2", "h2o"]
+height_m = 3.0
+separation_m = { north = 0.0, east = 0.0 }
+
+[input]
+format = "toa5"
+paths = ["../../../warehouse/raw_cache/vortice_fixtures/gr100_toa5"]
+pattern = "TOA5_*.dat"
+frequency_hz = 10
+timestamp = { column = "TIMESTAMP", reference = "end", timezone = "UTC-03:00" }
+
+[input.variables]
+u     = { column = "u", instrument = "sonic", units = "m s-1" }
+v     = { column = "v", instrument = "sonic", units = "m s-1" }
+w     = { column = "w", instrument = "sonic", units = "m s-1" }
+ts    = { column = "tsonico", instrument = "sonic", units = "degC" }
+co2   = { column = "CO2", instrument = "irga", units = "mg m-3", quantity = "molar_density" }
+h2o   = { column = "H2O", instrument = "irga", units = "g m-3", quantity = "molar_density" }
+air_t = { column = "cell_tmpr", instrument = "irga", units = "degC" }
+air_p = { column = "cell_press", instrument = "irga", units = "kPa" }
+anemometer_diagnostic = { column = "diagCSAT" }
+
+[processing]
+averaging_period = "30min"
+wpl = "point_by_point"
+timelag = { method = "covariance_max" }
+random_uncertainty = { method = "finkelstein_sims_01" }
+footprint = { model = "kljun_04" }
+
+[output]
+path = "out/ref/gr100_toa5"
+formats = ["parquet"]

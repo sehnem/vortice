@@ -1,0 +1,516 @@
+# Validation scenarios: each is a base config (scenarios/configs/) plus overrides.
+# Capture the prototype reference with:  make capture S=<name>   (from debug/)
+#
+# Keep each scenario about one thing: when it fails, its name should say which part
+# of the processing to look at. Windows are period *starts*, inclusive.
+#
+# Data: the LabGEE warehouse Parquet (../../../warehouse/data relative to debug/).
+
+[scenario.cs120_day]
+purpose = "smoke: one day, default open-path processing, per-sample arrays at 12:00"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+series = [2025-01-15T12:00:00]
+
+[scenario.cs120_month]
+purpose = "coverage: a month of periods, rain gaps and skipped periods included"
+base = "cs120_parquet.toml"
+
+[scenario.cs120_planar_fit]
+purpose = "planar-fit rotation: the fit pre-pass and per-sector rotation"
+base = "cs120_parquet.toml"
+start = 2025-01-10T00:00:00
+end = 2025-01-12T23:30:00
+[scenario.cs120_planar_fit.overrides.processing.rotation]
+method = "planar_fit"
+[scenario.cs120_planar_fit.overrides.processing.rotation.planar_fit]
+min_periods_per_sector = 5
+sectors = [{ width_deg = 90 }, { width_deg = 90 }, { width_deg = 90 }, { width_deg = 90 }]
+
+[scenario.cs120_linear_detrend]
+purpose = "linear detrending instead of block averaging"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_linear_detrend.overrides.processing.detrending]
+method = "linear"
+
+[scenario.cs120_running_mean]
+purpose = "running-mean detrending (300 s) and its high-pass transfer function"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_running_mean.overrides.processing.detrending]
+method = "running_mean"
+time_constant = "300s"
+
+[scenario.cs120_exponential]
+purpose = "exponentially weighted detrending (300 s) and its high-pass transfer function"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_exponential.overrides.processing.detrending]
+method = "exponential"
+time_constant = "300s"
+
+[scenario.cs120_linear_window]
+purpose = "linear detrending in 600 s windows (the window shorter than the period)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_linear_window.overrides.processing.detrending]
+method = "linear"
+time_constant = "600s"
+
+[scenario.cs120_triple]
+purpose = "triple rotation: the roll that zeroes the v-w covariance"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_triple.overrides.processing.rotation]
+method = "triple_rotation"
+
+[scenario.cs120_timelag_none]
+purpose = "no time-lag compensation"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_timelag_none.overrides.processing.timelag]
+method = "none"
+
+[scenario.cs120_timelag_nominal]
+purpose = "nominal time lags (the window's nominal value)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_timelag_nominal.overrides.processing.timelag]
+method = "nominal"
+
+[scenario.cs120_covmax_edge]
+purpose = "covariance maximization keeping a lag on the window edge (no fallback)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_covmax_edge.overrides.processing.timelag]
+method = "covariance_max"
+fallback = "none"
+
+[scenario.cs120_covmax_stochastic]
+purpose = "covariance maximization on first differences (stochastic detrending)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_covmax_stochastic.overrides.processing.timelag]
+method = "covariance_max"
+covmax_stochastic_detrend = true
+
+[scenario.cs120_ru_mann_lenschow]
+purpose = "Mann & Lenschow (1994) random uncertainty, 1/e integral scale"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_ru_mann_lenschow.overrides.processing.random_uncertainty]
+method = "mann_lenschow_94"
+
+[scenario.cs120_ru_ml_full]
+purpose = "Mann & Lenschow (1994) with the full-integral time scale over 5 s"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_ru_ml_full.overrides.processing.random_uncertainty]
+method = "mann_lenschow_94"
+its_method = "full_integral"
+max_lag = 5
+
+[scenario.cs120_ru_fs_cross0]
+purpose = "Finkelstein & Sims (2001) with the zero-crossing integral scale"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_ru_fs_cross0.overrides.processing.random_uncertainty]
+method = "finkelstein_sims_01"
+its_method = "cross_0"
+
+[scenario.cs120_ru_mahrt]
+purpose = "Mahrt (1998) random uncertainty"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_ru_mahrt.overrides.processing.random_uncertainty]
+method = "mahrt_98"
+
+[scenario.cs120_qc_foken]
+purpose = "QC flag scheme foken_03"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_qc_foken.overrides.qc]
+scheme = "foken_03"
+
+[scenario.cs120_qc_goeckede]
+purpose = "QC flag scheme goeckede_06"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_qc_goeckede.overrides.qc]
+scheme = "goeckede_06"
+
+[scenario.cs120_qc_none]
+purpose = "QC flag scheme none"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_qc_none.overrides.qc]
+scheme = "none"
+
+[scenario.cs120_fp_km01]
+purpose = "footprint: Kormann & Meixner (2001)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_fp_km01.overrides.processing.footprint]
+model = "kormann_meixner_01"
+
+[scenario.cs120_fp_none]
+purpose = "no footprint"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_fp_none.overrides.processing.footprint]
+model = "none"
+
+[scenario.cs120_fp_strict]
+purpose = "Kljun (2004) footprint, strict: no Kormann & Meixner fallback"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_fp_strict.overrides.processing.footprint]
+model = "kljun_04"
+strict = true
+
+[scenario.cs120_massman]
+purpose = "Massman (2000, 2001) spectral corrections"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_massman.overrides.spectral]
+high_frequency = "massman_00"
+
+[scenario.cs120_massman_linear]
+purpose = "Massman (2000, 2001) with linear detrending (its detrending time constant)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_massman_linear.overrides.spectral]
+high_frequency = "massman_00"
+[scenario.cs120_massman_linear.overrides.processing.detrending]
+method = "linear"
+
+[scenario.cs120_spectral_hf_none]
+purpose = "no high-frequency correction: the low-frequency loss alone"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_spectral_hf_none.overrides.spectral]
+high_frequency = "none"
+
+[scenario.cs120_spectral_lf_none]
+purpose = "Moncrieff (1997) without the low-frequency (high-pass) functions"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_spectral_lf_none.overrides.spectral]
+low_frequency = "none"
+
+[scenario.cs120_spectral_none]
+purpose = "neither high- nor low-frequency corrections"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_spectral_none.overrides.spectral]
+high_frequency = "none"
+low_frequency = "none"
+
+[scenario.cs120_gill_wm_aoa]
+purpose = "Gill WindMaster: Nakai & Shimoyama (2012) angle of attack, gain taken off w first (CS_120 data declared as that sonic)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_gill_wm_aoa.instruments.sonic]
+model = "wm"
+aoa_correction = "nakai_12"
+
+[scenario.cs120_gill_wm_aoa_bug]
+purpose = "Gill WindMaster with the w-boost firmware bug: Nakai & Shimoyama (2012) on w as recorded (CS_120 data declared as that sonic)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_gill_wm_aoa_bug.instruments.sonic]
+model = "wm"
+aoa_correction = "nakai_12"
+w_bug = true
+
+[scenario.cs120_gill_wm_boost]
+purpose = "Gill WindMaster with the w-boost firmware bug, no angle-of-attack correction: the gain is applied (CS_120 data declared as that sonic)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_gill_wm_boost.instruments.sonic]
+model = "wm"
+w_boost = true
+
+[scenario.cs120_gill_r3_aoa]
+purpose = "Gill R3-50: Nakai et al. (2006) angle of attack (CS_120 data declared as that sonic)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_gill_r3_aoa.instruments.sonic]
+model = "r3_50"
+aoa_correction = "nakai_06"
+
+[scenario.cs120_gill_r2]
+purpose = "Gill R2: its frame and the default cross-wind correction (CS_120 data declared as that sonic)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_gill_r2.instruments.sonic]
+model = "r2"
+
+[scenario.cs120_metek_cross_wind]
+purpose = "Metek USA-1: v sign convention, cross-wind correction on (CS_120 data declared as that sonic)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_metek_cross_wind.instruments.sonic]
+model = "usa1_standard"
+cross_wind_correction = true
+
+[scenario.cs120_attack_angle]
+purpose = "angle-of-attack screening test (V&M 1997, 6g) with tight limits so it flags"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_attack_angle.overrides.qc.tests.attack_angle]
+enabled = true
+min_deg = -8.0
+max_deg = 8.0
+hard_flag_pct = 5.0
+
+[scenario.cs120_wind_sector]
+purpose = "wind-direction filter: samples from 150-190° are removed before any statistic"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[[scenario.cs120_wind_sector.overrides.filters.wind_direction.exclude]]
+start_deg = 150.0
+end_deg = 190.0
+
+[scenario.cs120_record_filter]
+purpose = "record filter: records with the LI-7700 RSSI below 1.35 lose every value"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[[scenario.cs120_record_filter.overrides.filters.records]]
+column = "RSSI"
+threshold = 1.35
+above = false
+
+[scenario.cs120_scale]
+purpose = "gain and offset on the air pressure as recorded (kPa)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_scale.overrides.input.variables.air_p]
+scale = { gain = 1.002, offset = -0.15 }
+
+[scenario.cs120_lag_optimization]
+purpose = "time-lag optimization: windows from a pass over the month, then the day"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_lag_optimization.overrides.processing.timelag]
+method = "optimization"
+[scenario.cs120_lag_optimization.overrides.processing.timelag.optimization]
+min_lags = 20
+
+[scenario.cs120_horst]
+purpose = "in-situ spectral correction horst_97: the assessment pass over the month, then the day"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_horst.overrides.spectral]
+high_frequency = "horst_97"
+
+[scenario.cs120_ibrom]
+purpose = "in-situ spectral correction ibrom_07: the assessment pass over the month, then the day"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_ibrom.overrides.spectral]
+high_frequency = "ibrom_07"
+
+[scenario.cs120_fratini]
+purpose = "in-situ spectral correction fratini_12: the assessment pass over the month, then the day"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_fratini.overrides.spectral]
+high_frequency = "fratini_12"
+
+[scenario.cs120_hsieh]
+purpose = "Hsieh (2000) footprint instead of Kljun (2004)"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_hsieh.overrides.processing.footprint]
+model = "hsieh_00"
+
+[scenario.mamiraua_day]
+purpose = "closed path (LI-7200, mole fractions) with an LI-7700: one day"
+base = "mamiraua_parquet.toml"
+start = 2025-01-02T00:00:00
+end = 2025-01-02T23:30:00
+
+[scenario.mamiraua_mole_fraction]
+purpose = "closed path: CO2 as wet mole fraction, converted to mixing ratio point by point"
+base = "mamiraua_parquet.toml"
+start = 2025-01-02T00:00:00
+end = 2025-01-02T23:30:00
+[scenario.mamiraua_mole_fraction.overrides.processing]
+wpl = "point_by_point"
+[scenario.mamiraua_mole_fraction.overrides.input.variables.co2]
+column = "CO2 (umol/mol)"
+units = "umol mol-1"
+quantity = "mole_fraction"
+
+[scenario.mamiraua_density]
+purpose = "closed path: molar densities without cell temperature and pressure, the Ibrom et al. (2007) density terms"
+base = "mamiraua_parquet.toml"
+start = 2025-01-02T00:00:00
+end = 2025-01-02T23:30:00
+remove = ["input.variables.cell_t", "input.variables.int_t_1", "input.variables.int_t_2", "input.variables.int_p"]
+[scenario.mamiraua_density.overrides.processing]
+wpl = "point_by_point"
+[scenario.mamiraua_density.overrides.input.variables.co2]
+column = "CO2 (mmol/m^3)"
+units = "mmol m-3"
+quantity = "molar_density"
+[scenario.mamiraua_density.overrides.input.variables.h2o]
+column = "H2O (mmol/m^3)"
+units = "mmol m-3"
+quantity = "molar_density"
+
+[scenario.mamiraua_lag_optimization]
+purpose = "closed path time-lag optimization: H2O windows per RH class from a pass over 5 days"
+base = "mamiraua_parquet.toml"
+start = 2025-01-02T00:00:00
+end = 2025-01-02T23:30:00
+[scenario.mamiraua_lag_optimization.overrides.processing.timelag]
+method = "optimization"
+[scenario.mamiraua_lag_optimization.overrides.processing.timelag.optimization]
+min_lags = 5
+min_co2_flux_umol_m2_s = 0.5
+min_le_w_m2 = 5.0
+
+[scenario.mamiraua_li7550]
+purpose = "closed path: the LI-7550's block averaging and zero-order hold corrected"
+base = "mamiraua_parquet.toml"
+start = 2025-01-02T00:00:00
+end = 2025-01-02T23:30:00
+[scenario.mamiraua_li7550.overrides.spectral]
+correct_ghg_block_average = true
+correct_ghg_zero_order_hold = true
+
+[scenario.mamiraua_drift]
+purpose = "drift correction (linear) of the LI-7200 between two checks with the same offset"
+base = "mamiraua_parquet.toml"
+start = 2025-01-02T00:00:00
+end = 2025-01-02T23:30:00
+[scenario.mamiraua_drift.overrides.processing.drift]
+method = "linear"
+direct_calibration_co2 = [0.0, 1.0, 0.01, 0.0, 0.0, 0.0, 0.0]
+direct_calibration_h2o = [0.0, 1.0, 0.01, 0.0, 0.0, 0.0, 0.0]
+inverse_calibration_co2 = [0.0, 1.0, -0.01, 0.0, 0.0, 0.0, 0.0]
+inverse_calibration_h2o = [0.0, 1.0, -0.01, 0.0, 0.0, 0.0, 0.0]
+events_file = "scenarios/configs/mamiraua_drift_events.csv"
+
+[scenario.gr100_toa5]
+purpose = "TOA5 reader: one Campbell TOA5 file (GR_100) through the whole pipeline"
+base = "gr100_toa5.toml"
+
+[scenario.cs120_toa5]
+purpose = "toa5 reader: the CS_120 day written as toa5 (oracle.text_fixtures), must equal the Parquet day"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_toa5.overrides.input]
+format = "toa5"
+paths = ["fixtures/cs120_toa5"]
+pattern = "TOA5_*.dat"
+
+[scenario.cs120_csv]
+purpose = "csv reader: the CS_120 day written as csv (oracle.text_fixtures), must equal the Parquet day"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_csv.overrides.input]
+format = "csv"
+paths = ["fixtures/cs120_csv"]
+pattern = "CS_120_*.csv"
+delimiter = ";"
+header_rows = 1
+
+[scenario.cs120_ghg]
+purpose = "ghg reader: the CS_120 day written as ghg (oracle.text_fixtures), must equal the Parquet day"
+base = "cs120_parquet.toml"
+start = 2025-01-15T00:00:00
+end = 2025-01-15T23:30:00
+[scenario.cs120_ghg.overrides.input]
+format = "ghg"
+paths = ["fixtures/cs120_ghg"]
+pattern = "*.ghg"
+
+[scenario.mamiraua_biomet]
+purpose = "biomet from a slow Parquet stream: period values, coverage, ambient T/P, RH and day/night from it"
+base = "mamiraua_parquet.toml"
+start = 2025-01-05T03:00:00
+end = 2025-01-05T06:00:00
+[scenario.mamiraua_biomet.overrides.biomet]
+source = "files"
+format = "parquet"
+paths = ["../../../warehouse/data/site=Mamiraua/stream=lf_biomet"]
+pattern = "year=2025/*.parquet"
+[scenario.mamiraua_biomet.overrides.biomet.variables]
+ta = { column = "TA_1_1_1(C)", units = "degC" }
+pa = { column = "PA_1_1_1(kPa)", units = "kPa" }
+rh = { column = "RH_1_1_1(%)" }
+sw_in = { column = "SWIN_1_1_1(W/m^2)" }
+lw_in = { column = "LWIN_1_1_1(W/m^2)" }
+ppfd = { column = "PPFD_1_1_1(umol/m^2/s^1)" }
+[[scenario.mamiraua_biomet.overrides.biomet.passthrough]]
+name = "rain"
+column = "P_1_1_1(mm)"
+aggregate = "sum"
+
+[scenario.mamiraua_biomet_utc]
+purpose = "biomet values over EC data: the biomet stream on the EC clock (oracle.text_fixtures)"
+base = "mamiraua_parquet.toml"
+start = 2025-01-05T08:00:00
+end = 2025-01-05T08:30:00
+[scenario.mamiraua_biomet_utc.overrides.biomet]
+source = "files"
+format = "parquet"
+paths = ["fixtures/mamiraua_biomet_utc"]
+pattern = "*.parquet"
+[scenario.mamiraua_biomet_utc.overrides.biomet.variables]
+ta = { column = "TA_1_1_1(C)", units = "degC" }
+pa = { column = "PA_1_1_1(kPa)", units = "kPa" }
+rh = { column = "RH_1_1_1(%)" }
+sw_in = { column = "SWIN_1_1_1(W/m^2)" }
+lw_in = { column = "LWIN_1_1_1(W/m^2)" }
+ppfd = { column = "PPFD_1_1_1(umol/m^2/s^1)" }
+[[scenario.mamiraua_biomet_utc.overrides.biomet.passthrough]]
+name = "rain"
+column = "P_1_1_1(mm)"
+aggregate = "sum"

@@ -1,0 +1,42 @@
+schema_version = 1
+kind = "processing"
+station = "station.toml"
+
+[processing]
+averaging = "30 min"
+numerics = "sequential"
+missing_samples = "records"
+wpl = "point_by_point"
+
+[processing.timelag]
+method = "covariance_max"
+
+[processing.random_uncertainty]
+method = "finkelstein_sims_01"
+
+[processing.footprint]
+model = "kljun_04"
+
+[processing.series.canopy]
+method = "step"
+
+[qc.tests.non_steady_wind]
+enabled = true
+
+[qc.tests.skewness_kurtosis]
+enabled = true
+
+[qc.tests.amplitude_resolution]
+enabled = true
+
+[qc.tests.dropouts]
+enabled = true
+
+[qc.tests.discontinuities]
+enabled = true
+
+[qc.tests.timelag]
+enabled = true
+
+[output]
+path = "out"

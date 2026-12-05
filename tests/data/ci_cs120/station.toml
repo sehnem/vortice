@@ -1,0 +1,149 @@
+schema_version = 1
+kind = "station"
+equipment = [
+    { id = "sonic-unit", kind = "sonic", model = "csat3" },
+    { id = "irga-unit", kind = "gas_analyzer", model = "li7500" },
+    { id = "ch4-unit", kind = "gas_analyzer", model = "li7700" },
+]
+series = [
+    { id = "canopy", quantity = "canopy_height", file = "canopy.csv" },
+]
+
+[site]
+name = "CS_120"
+latitude_deg = -30.431944
+longitude_deg = -53.1825
+altitude_m = 83.0
+timezone = "UTC-03:00"
+magnetic_declination_deg = 0.0
+
+[[streams]]
+id = "hf"
+format = "parquet"
+paths = [
+    "hf",
+]
+pattern = "*.parquet"
+sampling = "10 Hz"
+
+[streams.timestamp]
+column = "TIMESTAMP"
+reference = "end"
+timezone = "UTC-03:00"
+
+[[log]]
+at = "2000-01-01T00:00:00"
+event = "installation"
+note = "translated from a reference scenario config"
+
+[log.positions.sonic]
+unit = "sonic-unit"
+system = "ec"
+height_m = 3.0
+north_offset_deg = 90.0
+north_reference = "true"
+
+[log.positions.irga]
+unit = "irga-unit"
+system = "ec"
+height_m = 3.0
+
+[log.positions.irga.separation_m]
+north = -0.2
+east = -0.3
+
+[log.positions.ch4]
+unit = "ch4-unit"
+system = "ec"
+height_m = 3.0
+
+[log.positions.ch4.separation_m]
+north = -0.2
+east = 0.3
+
+[log.variables.u]
+stream = "hf"
+column = "u"
+role = "wind_u"
+position = "sonic"
+units = "m s-1"
+
+[log.variables.v]
+stream = "hf"
+column = "v"
+role = "wind_v"
+position = "sonic"
+units = "m s-1"
+
+[log.variables.w]
+stream = "hf"
+column = "w"
+role = "wind_w"
+position = "sonic"
+units = "m s-1"
+
+[log.variables.ts]
+stream = "hf"
+column = "TS"
+role = "sonic_temperature"
+position = "sonic"
+units = "degC"
+
+[log.variables.co2]
+stream = "hf"
+column = "CO2"
+role = "gas"
+position = "irga"
+species = "co2"
+units = "mmol m-3"
+quantity = "molar_density"
+
+[log.variables.h2o]
+stream = "hf"
+column = "H2O"
+role = "gas"
+position = "irga"
+species = "h2o"
+units = "mmol m-3"
+quantity = "molar_density"
+
+[log.variables.ch4]
+stream = "hf"
+column = "CH4"
+role = "gas"
+position = "ch4"
+species = "ch4"
+units = "mmol m-3"
+quantity = "molar_density"
+
+[log.variables.air_t]
+stream = "hf"
+column = "Temp_LI7500"
+role = "air_temperature"
+position = "irga"
+units = "degC"
+
+[log.variables.air_p]
+stream = "hf"
+column = "Pressao_LI7500"
+role = "air_pressure"
+position = "irga"
+units = "kPa"
+
+[log.variables.diag_75]
+stream = "hf"
+column = "Diag_LI7500"
+role = "diagnostic"
+position = "irga"
+
+[log.variables.diag_77]
+stream = "hf"
+column = "Diag_LI7700"
+role = "diagnostic"
+position = "ch4"
+
+[log.variables.rssi_77]
+stream = "hf"
+column = "RSSI"
+role = "user"
+position = "ch4"

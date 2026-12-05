@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Named validation scenarios: a base the prototype config, overrides, and a period window.
 
-    ../vortice/.venv/bin/python -m oracle.scenario list
-    ../vortice/.venv/bin/python -m oracle.scenario capture NAME [-j N] [--out DIR]
+    ../../vortice-prototype/.venv/bin/python -m oracle.scenario list
+    ../../vortice-prototype/.venv/bin/python -m oracle.scenario capture NAME [-j N] [--out DIR]
 
 Scenarios live in ``scenarios/index.toml``. Each one is a base config from
 ``scenarios/configs/`` plus ``overrides`` (a TOML table deep-merged over it) and

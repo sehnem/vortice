@@ -3,8 +3,8 @@
 
 Run from ``debug/`` with the reference's interpreter:
 
-    ../../vortice/.venv/bin/python profile_ref.py scenarios/generated/cs120_month.toml
-    ../../vortice/.venv/bin/python profile_ref.py CONFIG --profile out.prof --top 40
+    ../../vortice-prototype/.venv/bin/python profile_ref.py scenarios/generated/cs120_month.toml
+    ../../vortice-prototype/.venv/bin/python profile_ref.py CONFIG --profile out.prof --top 40
 
 Set ``RAYON_NUM_THREADS=1`` for a single-core baseline: the reference's despiking
 kernels otherwise start their own thread pool.

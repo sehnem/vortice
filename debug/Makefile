@@ -8,7 +8,7 @@
 #   make show S=cs120_day P=2025-01-15T12:00 [STAGE=flux_l3]
 #   make bench [REBUILD=1]          cs120_month from TOA5 on 1 and 8 workers -> bench.log
 
-REF ?= ../../vortice
+REF ?= ../../vortice-prototype
 VPY ?= ../.venv/bin/python
 # The reference's interpreter when it is there (it runs the captures), else vortice's.
 PY ?= $(if $(wildcard $(REF)/.venv/bin/python),$(REF)/.venv/bin/python,$(VPY))

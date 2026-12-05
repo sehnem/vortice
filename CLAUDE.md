@@ -12,7 +12,7 @@ make -C debug capture S=cs120_day J=8   # reference store
 make -C debug compare S=cs120_day       # reference vs vortice, stage by stage
 ```
 
-The reference implementation (the unreleased prototype) lives in `../vortice`; its
-interpreter (`../vortice/.venv/bin/python`) runs the oracle. Never edit it to make a
+The reference implementation (the unreleased prototype) lives in `../vortice-prototype`; its
+interpreter (`../vortice-prototype/.venv/bin/python`) runs the oracle. Never edit it to make a
 comparison pass. Everything about it is in `plans/appendix-prototype.md`; plans, docs
 and code describe vortice only.

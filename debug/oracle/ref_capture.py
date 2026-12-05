@@ -4,7 +4,7 @@ checkpoint store (see ``checkpoint.py``).
 
 Runs under **the prototype's** interpreter, because it imports the prototype:
 
-    ../vortice/.venv/bin/python -m oracle.ref_capture CONFIG.toml -o STORE [options]
+    ../../vortice-prototype/.venv/bin/python -m oracle.ref_capture CONFIG.toml -o STORE [options]
 
 (from ``debug/``; ``make -C debug capture`` does this for a scenario).
 

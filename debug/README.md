@@ -8,7 +8,7 @@ Comparing only the final table says *that* something is wrong. Comparing every s
 says *where*: the first stage that disagrees is where to look. So both sides write the
 same **checkpoint store**, and `oracle.compare` diffs two stores stage by stage.
 
-Everything here runs with **the prototype's interpreter** (`../vortice/.venv/bin/python`), which
+Everything here runs with **the prototype's interpreter** (`../../vortice-prototype/.venv/bin/python`), which
 has polars, numpy and the prototype itself. Run from this directory.
 
 ```bash

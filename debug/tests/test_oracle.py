@@ -2,7 +2,7 @@
 """Tests for the oracle tooling itself: a comparison tool that cannot fail is worse
 than none. These need only polars and numpy (no prototype, no data):
 
-    ../vortice/.venv/bin/python -m pytest -q -p no:cacheprovider tests   # from debug/
+    ../../vortice-prototype/.venv/bin/python -m pytest -q -p no:cacheprovider tests   # from debug/
 """
 
 from __future__ import annotations

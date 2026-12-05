@@ -32,7 +32,9 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # Needs Pages enabled (Settings > Pages > Source: GitHub Actions) and the repository
+    # variable PAGES set to true; until then the site is only built and checked.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES == 'true'
     needs: build
     runs-on: ubuntu-latest
     permissions:

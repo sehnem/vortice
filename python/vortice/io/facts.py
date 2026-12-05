@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Literal
 
 import numpy as np
+import polars as pl
 
 _US = timedelta(microseconds=1)
 
@@ -164,15 +165,12 @@ def _campbell(path: Path, kind: str) -> list[Fact]:
 
 
 def _parquet(path: Path) -> list[Fact]:
-    import pyarrow.parquet as pq
-
-    meta = pq.read_schema(path).metadata or {}
-    out = [
-        Fact(f"parquet.{k.decode()}", v.decode("utf-8", "replace")[:2000], path.name)
+    meta = pl.read_parquet_metadata(path)
+    return [
+        Fact(f"parquet.{k}", v[:2000], path.name)
         for k, v in meta.items()
-        if not k.startswith(b"ARROW:") and k != b"pandas"
+        if not k.startswith("ARROW:") and k != "pandas"
     ]
-    return out
 
 
 def read_facts(path: str | Path) -> list[Fact]:
@@ -204,11 +202,9 @@ def _stream(path: Path, kind: str):
 
     column = "TIMESTAMP"
     if kind == "parquet":
-        import pyarrow.parquet as pq
-
-        schema = pq.read_schema(path)
+        schema = pl.read_parquet_schema(path)
         column = next(
-            (f.name for f in schema if str(f.type).startswith("timestamp")), schema.names[0]
+            (n for n, t in schema.items() if isinstance(t, pl.Datetime)), next(iter(schema))
         )
     elif kind == "csv":
         with path.open(encoding="latin-1") as f:
@@ -254,9 +250,7 @@ def inspect(path: str | Path) -> Inspection:
 
 def _all_columns(path: Path, kind: str, reader) -> list[str]:
     if kind == "parquet":
-        import pyarrow.parquet as pq
-
-        return list(pq.read_schema(path).names)
+        return list(pl.read_parquet_schema(path))
     if hasattr(reader, "frame"):
         return list(reader.frame(path).columns)
     return []

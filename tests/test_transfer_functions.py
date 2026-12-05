@@ -25,6 +25,18 @@ def _close(got, want) -> None:
     np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-15, equal_nan=True)
 
 
+def _close_cancelling(got, want, x: np.ndarray) -> None:
+    """For the path-averaging formulas, which compute 1 - exp(-x) and divide it by x
+    twice: one ulp of exp (vectorised and scalar exp may differ by one, depending on the
+    CPU) becomes ~6 eps / x^2 in the result, 3e-7 at the lowest frequency. Elsewhere
+    the bound is the usual 1e-12."""
+    eps = np.finfo(np.float64).eps
+    got, want = np.asarray(got), np.asarray(want)
+    assert (np.isnan(got) == np.isnan(want)).all()
+    ok = np.isnan(want) | (np.abs(got - want) <= 1e-12 * np.abs(want) + 8.0 * eps / x**2)
+    assert ok.all(), np.flatnonzero(~ok)
+
+
 def test_the_logarithmic_frequency_grid():
     nf0 = 1.0 / 7200.0
     want = [nf0] + [
@@ -80,7 +92,8 @@ def test_sonic_line_averaging():
         fp = f * abs(0.1 / 3.0)
         e = math.exp(-2.0 * PI * fp)
         want.append((2.0 / (PI * fp)) * (1.0 + e / 2.0 - 3.0 * (1.0 - e) / (4.0 * PI * fp)))
-    _close(sp.sonic_response(NF, 0.01, 0.1, 3.0)[1], want)
+    x = 2.0 * PI * NF * (0.1 / 3.0)
+    _close_cancelling(sp.sonic_response(NF, 0.01, 0.1, 3.0)[1], want, x)
 
 
 def _analyzer(path: float, vsep: float, hsep: float) -> sp.Transfer:
@@ -97,7 +110,7 @@ def test_analyzer_path_averaging():
         e = math.exp(-x)
         arg = (3.0 + e - 4.0 / x * (1.0 - e)) / x
         want.append(math.sqrt(arg) if arg >= 0.0 else math.nan)
-    _close(_analyzer(0.025, 0.0, 0.0).lp_wirga, want)
+    _close_cancelling(_analyzer(0.025, 0.0, 0.0).lp_wirga, want, 2.0 * PI * NF * (0.025 / 3.0))
 
 
 @pytest.mark.parametrize("sep", [0.1, 0.15])

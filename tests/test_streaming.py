@@ -5,6 +5,7 @@ memory that stays flat as blocks are added."""
 from __future__ import annotations
 
 import gc
+import itertools
 import shutil
 import tomllib
 import tracemalloc
@@ -59,9 +60,10 @@ def _rows(k: int, n: int) -> list[dict]:
     ]
 
 
-def _peak(blocks: int, tmp: Path) -> int:
+def _held_per_block(blocks: int, tmp: Path) -> list[int]:
     w = TableWriter(tmp)
     w.spill_dir = tmp / ".parts"
+    held = []
     tracemalloc.start()
     for k in range(blocks):
         w.fluxes += _rows(k, 48)
@@ -70,17 +72,18 @@ def _peak(blocks: int, tmp: Path) -> int:
             for r in w.fluxes[-48:]
         ]
         w.spill()
-    gc.collect()
-    held = tracemalloc.get_traced_memory()[0]
+        gc.collect()
+        held.append(tracemalloc.get_traced_memory()[0])
     tracemalloc.stop()
     return held
 
 
 def test_memory_stays_flat(tmp_path: Path):
     # What stays held after each block is spilled: the part file names, ~1 kB a block,
-    # against ~1 MB of rows a block (plus a fixed-size cache of Polars, so the runs
-    # compared both come after it fills).
-    _peak(40, tmp_path / "warm")
-    small = _peak(40, tmp_path / "a")
-    large = _peak(160, tmp_path / "b")
-    assert large - small < 120 * 2048
+    # against ~1 MB of rows a block. The median growth per block is the measure: a
+    # one-off step, such as an interpreter table (interned strings, Polars' cache)
+    # doubling once, lands in a single block and cannot move it.
+    _held_per_block(40, tmp_path / "warm")
+    held = _held_per_block(160, tmp_path / "run")
+    growth = sorted(b - a for a, b in itertools.pairwise(held[40:]))
+    assert growth[len(growth) // 2] < 2048

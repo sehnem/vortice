@@ -75,5 +75,9 @@ addopts = "-q"
 [tool.ty.environment]
 python-version = "3.12"
 
+[tool.ty.analysis]
+# optional: TOB binaries are read only when tob-conversor is installed
+allowed-unresolved-imports = ["tob"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["vortice"]

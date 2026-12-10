@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _config(tmp: Path, mode: str | None) -> Path:
+def _config(tmp: Path, mode: str | None, change: datetime = CHANGE) -> Path:
     d = tmp / "cfg"
     shutil.copytree(SRC, d)
     if mode is not None:
@@ -32,7 +32,7 @@ def _config(tmp: Path, mode: str | None) -> Path:
             st.read_text()
             + f"""
 [[log]]
-at = {CHANGE.isoformat()}
+at = {change.isoformat()}
 positions.sonic = {{ unit = "sonic-unit" }}
 """
         )
@@ -78,3 +78,26 @@ def test_split(tmp_path: Path):
     assert s1.settings.deployment != s2.settings.deployment
     for s in (s1, s2):
         assert s.products["flux_l3"]["H"] == s.products["flux_l3"]["H"]  # a number
+
+
+def test_a_change_on_a_period_boundary_leaves_the_period_before_it_alone(tmp_path: Path):
+    plain = _run(_config(tmp_path / "a", None))
+    change = datetime(2025, 1, 15, 10, 30)
+    got = _run(_config(tmp_path / "b", "skip", change))
+    # The period 10:00-10:30 has only samples from before the change.
+    k = datetime(2025, 1, 15, 10, 0)
+    assert got[k][0] == "ok"
+    assert got[k][2].settings.deployment == plain[k][2].settings.deployment
+    assert got[k][2].products["flux_l3"] == plain[k][2].products["flux_l3"]
+    assert got[change][2].settings.deployment != plain[change][2].settings.deployment
+
+
+def test_periods_before_the_log_starts_are_not_deployed(tmp_path: Path):
+    proc = _config(tmp_path, None)
+    station = proc.parent / "station.toml"
+    text = station.read_text()
+    assert 'at = "2000-01-01T00:00:00"' in text
+    station.write_text(text.replace('at = "2000-01-01T00:00:00"', 'at = "2025-01-15T10:00:00"'))
+    got = _run(proc)
+    assert got[datetime(2025, 1, 15, 9, 30)][:2] == ("skipped", "not_deployed")
+    assert got[datetime(2025, 1, 15, 10, 0)][0] == "ok"

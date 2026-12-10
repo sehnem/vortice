@@ -415,16 +415,15 @@ def _periods(
     for b in range(0, len(keys), block):
         chunk = keys[b : b + block]
         windows = {k: _windows(ctx, k) for k in chunk}
-        # A part ending at a change uses the state before it.
-        station_of = {
-            (k, w): ctx.timeline.at(w[1] if w[1] == k + ctx.averaging else w[1] - _ONE_US)
-            for k in chunk
-            for w in windows[k]
-        }
+        station_of: dict = {}
         settings_of: dict = {}
         absent: set[datetime] = set()
         failed: dict[datetime, Exception] = {}
-        for kw, st in station_of.items():
+        for kw in ((k, w) for k in chunk for w in windows[k]):
+            if kw[1][1] <= ctx.timeline.times[0]:  # before the log starts
+                absent.add(kw[0])
+                continue
+            st = station_of[kw] = ctx.timeline.during(kw[1][1])
             try:
                 settings_of[kw] = resolve(ctx.config, st, kw[1][1] - kw[1][0], kw[1][1])
             except NotDeployed:

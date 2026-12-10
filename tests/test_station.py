@@ -42,12 +42,14 @@ def test_a_swap_is_one_line_and_geometry_stays() -> None:
     assert after.positions["irga"].separation_m.north == -0.2
 
 
-def test_change_applies_to_the_period_ending_at_it() -> None:
+def test_a_change_holds_from_the_period_beginning_at_it() -> None:
     tl = replay(
         station(INSTALL, {"at": datetime(2024, 6, 1, 10), "positions": {"irga": {"height_m": 4.0}}})
     )
     assert tl.at(datetime(2024, 6, 1, 10)).positions["irga"].height_m == 4.0
-    assert tl.at(datetime(2024, 6, 1, 9, 59)).positions["irga"].height_m == 3.0
+    # Every sample of the period ending at 10:00 was recorded before the change.
+    assert tl.during(datetime(2024, 6, 1, 10)).positions["irga"].height_m == 3.0
+    assert tl.during(datetime(2024, 6, 1, 10, 30)).positions["irga"].height_m == 4.0
 
 
 def test_same_field_twice_at_one_moment_is_an_error() -> None:

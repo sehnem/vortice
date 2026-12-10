@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 from bisect import bisect_right
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import cached_property
 
 from ..config._base import Separation, Tube
@@ -193,6 +193,11 @@ class Timeline:
         if i < 0:
             raise StationError(f"no station state before {t}: the log starts at {self.times[0]}")
         return self.states[i]
+
+    def during(self, end: datetime) -> StationState:
+        """The state of a period, or a part of one, ending at `end`. An entry at
+        `end` starts with the next period (plan 04, Reference time)."""
+        return self.at(end - timedelta(microseconds=1))
 
     def flags_overlapping(self, start: datetime, end: datetime) -> list[Flag]:
         return [f for (a, b, f, _) in self.flags if a < end and (b is None or b > start)]

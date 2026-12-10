@@ -324,7 +324,8 @@ class Flag(Model):
 
 
 class Entry(Model):
-    """One log entry: something happened (`at`) or was true for a while (`from`/`to`)."""
+    """One log entry: something happened (`at`) or was true for a while (`from`/`to`).
+    A change at 10:00 holds from the period that begins at 10:00."""
 
     at: datetime | date | None = Field(
         None, description="When it happened (in the site time zone)."

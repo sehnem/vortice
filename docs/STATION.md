@@ -132,7 +132,7 @@ A user-declared instrument model, with the fields of the model tables. `base` st
 
 ## `log[]`
 
-One log entry: something happened (`at`) or was true for a while (`from`/`to`).
+One log entry: something happened (`at`) or was true for a while (`from`/`to`). A change at 10:00 holds from the period that begins at 10:00.
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import numpy as np
 
@@ -43,6 +43,7 @@ class Geometry:
     displacement_ratio: float = 0.67
     roughness_ratio: float = 0.15
     by_crop: dict[str, dict[str, float]] = field(default_factory=dict)
+    seasons: list[datetime] = field(default_factory=list)  # season starts
 
     def _value(
         self, quantity: str, t: datetime, bio: biomet.BiometValues | None
@@ -66,6 +67,8 @@ class Geometry:
         self, t: datetime, crop: str | None, bio: biomet.BiometValues | None = None
     ) -> dict[str, object]:
         """The geometry products of the period ending at `t`."""
+        if t in self.seasons:  # that season starts with the next period
+            t -= timedelta(microseconds=1)
         out: dict[str, object] = {}
         origins: dict[str, str | None] = {}
         if "canopy_height" in self.series:
@@ -136,6 +139,7 @@ def build(
         displacement_ratio=proc.roughness.displacement_ratio,
         roughness_ratio=proc.roughness.roughness_ratio,
         by_crop=proc.roughness.by_crop,
+        seasons=starts,
     )
     keys = {v.id: v.key for v in bvars}
     daily: dict[date, tuple[float, float]] | None = None

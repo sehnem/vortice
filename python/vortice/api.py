@@ -367,7 +367,9 @@ def timeline(cfg: Config, start: datetime | None = None, end: datetime | None = 
             if (start is not None and k < start) or (end is not None and k > end):
                 continue
             t = k + avg
-            st = tl.at(t)
+            if t <= tl.times[0]:
+                continue
+            st = tl.during(t)
             try:
                 s = resolve(c, st, avg, t)
             except NotDeployed:

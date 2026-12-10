@@ -69,7 +69,7 @@ class CheckReport:
 
     files: dict[str, int]  # stream id -> files matched
     systems: tuple[str, ...]
-    periods: dict[str, int]  # system -> periods found in its stream
+    periods: dict[str, int]  # system -> periods within the configured inclusive window
     deployments: tuple[Deployment, ...]
     fits: tuple[str, ...]  # fits the run computes
     findings: tuple[Finding, ...]  # station rules and missing columns
@@ -129,7 +129,12 @@ def check(cfg: Config, *, data: bool = True) -> CheckReport:
     periods = {}
     for name in names:
         try:
-            periods[name] = len(_source(for_system(cfg, name)).period_keys())
+            window = cfg.processing.periods
+            periods[name] = sum(
+                (window.start is None or key >= window.start)
+                and (window.end is None or key <= window.end)
+                for key in _source(for_system(cfg, name)).period_keys()
+            )
         except (ValueError, OSError):
             periods[name] = 0
     return CheckReport(
@@ -191,11 +196,15 @@ def run(
     output: str | Path | None = None,
     block: int = 48,
     resume: bool = False,
+    reuse: str | Path | None = None,
     fail_fast: bool = False,
 ) -> RunResult:
     """Process the periods (all by default) and write the output folder, or return the
     `fluxes` and `periods` tables in memory when `output` is None. A cancelled run
-    keeps the blocks that finished."""
+    keeps the blocks that finished. ``reuse`` retains pre-finalization blocks whose
+    settings and source dependencies match; output finalization always covers the
+    complete current period set. Source changes are identified by size/mtime_ns.
+    """
     from . import __version__
     from .engine.executor import run_parallel
 
@@ -226,6 +235,7 @@ def run(
         cancel=cancel,
         spill_dir=Path(output) / ".parts" if output is not None else None,
         resume=resume,
+        reuse=Path(reuse) if reuse is not None else None,
     )
     rows = writer.periods
     counts = writer.status_counts()

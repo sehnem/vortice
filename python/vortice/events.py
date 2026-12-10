@@ -53,6 +53,14 @@ class BlockFinished:
 
 
 @dataclass(frozen=True)
+class BlockReused:
+    system: str
+    periods: int
+    start: datetime
+    end: datetime
+
+
+@dataclass(frozen=True)
 class Warning:
     code: str
     message: str
@@ -75,7 +83,14 @@ class RunFinished:
 
 
 type Event = (
-    PlanReady | FitStarted | FitFinished | PeriodFinished | BlockFinished | Warning | RunFinished
+    PlanReady
+    | FitStarted
+    | FitFinished
+    | PeriodFinished
+    | BlockFinished
+    | BlockReused
+    | Warning
+    | RunFinished
 )
 
 

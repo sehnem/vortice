@@ -17,6 +17,7 @@ import io
 import re
 import warnings
 import zipfile
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Protocol
@@ -29,6 +30,33 @@ from ..config.station import Stream
 # Missing-value tokens of loggers and LI-COR files; a stream's `missing` adds to them.
 DEFAULT_MISSING = ["NAN", "NaN", "nan", "", "INF", "-INF", "-9999", "-9999.0"]
 _TOA5_TS = "%Y-%m-%d %H:%M:%S%.f"
+
+
+@dataclass(frozen=True)
+class ParseIssue:
+    record: int
+    column: str | None
+    raw: str
+    message: str
+
+
+class MalformedRecords(ValueError):
+    def __init__(self, message: str, issues: tuple[ParseIssue, ...]) -> None:
+        super().__init__(message)
+        self.issues = issues
+
+
+def _prefix(path: Path, count: int, budget: int = 1 << 20) -> bytes:
+    out = bytearray()
+    with path.open("rb") as f:
+        for _ in range(count):
+            line = f.readline(budget - len(out) + 1)
+            if not line:
+                break
+            out.extend(line)
+            if len(out) > budget:
+                raise ValueError("Preview exceeds the 1 MiB sample budget")
+    return bytes(out)
 
 
 class Reader(Protocol):
@@ -93,6 +121,7 @@ def _records(
     ts: str,
     ts_format: str | None,
     path: Path,
+    strict: bool = False,
 ) -> pl.DataFrame:
     """Delimited records after `skip` lines: whole records only (see the module)."""
     if ts not in names:
@@ -151,6 +180,43 @@ def _records(
     keep = parsed.with_columns(_bad=bad).filter(~pl.col("_bad")).drop("_bad")
     dropped = bad_count + (parsed.height - keep.height)
     if dropped:
+        if strict:
+            issues = []
+            good_index = 0
+            for i, fields_ in enumerate(parts["_f"].to_list()):
+                if len(fields_) != n:
+                    issues.append(
+                        ParseIssue(
+                            i + 1,
+                            None,
+                            lines["_l"][i],
+                            f"Expected {n} fields, found {len(fields_)}",
+                        )
+                    )
+                    continue
+                if parsed[ts][good_index] is None:
+                    issues.append(
+                        ParseIssue(
+                            i + 1,
+                            ts,
+                            str(raw[ts][good_index]),
+                            "Timestamp does not match the configured format",
+                        )
+                    )
+                for c in numeric:
+                    if raw[c][good_index] is not None and parsed[c][good_index] is None:
+                        issues.append(
+                            ParseIssue(
+                                i + 1,
+                                c,
+                                str(raw[c][good_index]),
+                                "Not a numeric value or configured missing token",
+                            )
+                        )
+                good_index += 1
+            raise MalformedRecords(
+                f"{path}: {dropped} malformed record(s); refusing a partial read", tuple(issues)
+            )
         warnings.warn(f"{path}: {dropped} malformed record(s) left out", stacklevel=3)
     return _without_error_code(keep, numeric)
 
@@ -243,8 +309,12 @@ class _TextReader:
         self.ts = stream.timestamp.column
         self.nulls = DEFAULT_MISSING + [m for m in stream.missing if m not in DEFAULT_MISSING]
         self._cache: dict[Path, pl.DataFrame] = {}
+        self.strict = False
 
     def _parse(self, path: Path) -> pl.DataFrame:
+        raise NotImplementedError
+
+    def preview(self, path: Path, rows: int) -> pl.DataFrame:
         raise NotImplementedError
 
     def frame(self, path: Path) -> pl.DataFrame:
@@ -271,13 +341,18 @@ class Toa5Reader(_TextReader):
     lines, then quoted-timestamp records."""
 
     def _parse(self, path: Path) -> pl.DataFrame:
-        data = path.read_bytes()
+        return self._parse_data(path, path.read_bytes())
+
+    def preview(self, path: Path, rows: int) -> pl.DataFrame:
+        return self._parse_data(path, _prefix(path, 4 + rows))
+
+    def _parse_data(self, path: Path, data: bytes) -> pl.DataFrame:
         lines = data.split(b"\n", 2)
         if len(lines) < 2 or not lines[1].strip():
             return _empty(path, self.ts)
         names = _dedupe(next(csv.reader([lines[1].decode("utf-8", "replace").strip()])))
         fmt = self.stream.timestamp.format or _TOA5_TS
-        return _records(data, names, 4, ",", self.nulls, self.ts, fmt, path)
+        return _records(data, names, 4, ",", self.nulls, self.ts, fmt, path, self.strict)
 
 
 class CsvReader(_TextReader):
@@ -285,8 +360,15 @@ class CsvReader(_TextReader):
     `has_header` is false: columns are col_1 … col_N)."""
 
     def _parse(self, path: Path) -> pl.DataFrame:
+        return self._parse_data(path, path.read_bytes())
+
+    def preview(self, path: Path, rows: int) -> pl.DataFrame:
+        return self._parse_data(
+            path, _prefix(path, self.stream.header_rows + int(self.stream.has_header) + rows)
+        )
+
+    def _parse_data(self, path: Path, data: bytes) -> pl.DataFrame:
         s = self.stream
-        data = path.read_bytes()
         lines = data.split(b"\n", s.header_rows + 2)
         if len(lines) <= s.header_rows or not lines[s.header_rows].strip():
             return _empty(path, self.ts)
@@ -299,11 +381,26 @@ class CsvReader(_TextReader):
             first = lines[s.header_rows].decode("utf-8", "replace")
             names = [f"col_{i + 1}" for i in range(len(first.split(s.delimiter)))]
         return _records(
-            data, names, skip, s.delimiter, self.nulls, self.ts, s.timestamp.format, path
+            data,
+            names,
+            skip,
+            s.delimiter,
+            self.nulls,
+            self.ts,
+            s.timestamp.format,
+            path,
+            self.strict,
         )
 
 
-def _ghg_member(path: Path, ts: str, nulls: list[str], biomet: bool) -> pl.DataFrame:
+def _ghg_member(
+    path: Path,
+    ts: str,
+    nulls: list[str],
+    biomet: bool,
+    strict: bool = False,
+    limit: int | None = None,
+) -> pl.DataFrame:
     """One `.data` member of a LI-COR .ghg archive (the high-frequency one, or with
     `biomet` the `-biomet.data` one): tab-separated, a preamble, a DATAH names row and
     DATA records; Date and Time (HH:MM:SS:mmm) make the timestamp, recorded locally."""
@@ -314,11 +411,32 @@ def _ghg_member(path: Path, ts: str, nulls: list[str], biomet: bool) -> pl.DataF
         if len(members) != 1:
             what = "-biomet.data" if biomet else ".data"
             raise ValueError(f"{path}: expected one {what} member, found {len(members)}")
-        text = zf.read(members[0]).decode("utf-8", "replace")
+        if limit is None:
+            text = zf.read(members[0]).decode("utf-8", "replace")
+        else:
+            sample: list[bytes] = []
+            count = size = 0
+            with zf.open(members[0]) as member:
+                while line := member.readline((1 << 20) - size + 1):
+                    size += len(line)
+                    if size > 1 << 20:
+                        raise ValueError("Preview exceeds the 1 MiB sample budget")
+                    if line.startswith(b"DATAH") or sample:
+                        sample.append(line)
+                    if line.startswith(b"DATA\t"):
+                        count += 1
+                        if count >= limit:
+                            break
+            text = b"".join(sample).decode("utf-8", "replace")
     lines = text.splitlines()
     header = next((i for i, ln in enumerate(lines) if ln.startswith("DATAH")), None)
     if header is None:
         raise ValueError(f"{path}: no DATAH row")
+    if strict:
+        width = len(lines[header].split("\t"))
+        for n, line in enumerate(lines[header + 1 :], start=header + 2):
+            if line.startswith("DATA\t") and len(line.split("\t")) != width:
+                raise ValueError(f"{path}: malformed record at line {n}; refusing a partial read")
     df = pl.read_csv(
         io.StringIO("\n".join(lines[header:])),
         separator="\t",
@@ -334,10 +452,16 @@ def _ghg_member(path: Path, ts: str, nulls: list[str], biomet: bool) -> pl.DataF
         "%Y-%m-%d %H:%M:%S%.f", strict=False
     )
     values = [c for c in df.columns if c not in (date, time)]
-    out = df.select(
+    parsed = df.select(
         stamp.cast(pl.Datetime("us")).alias(ts),
         *(pl.col(c).cast(pl.Float64, strict=False) for c in values),
-    ).filter(pl.col(ts).is_not_null())
+    )
+    if strict:
+        if parsed[ts].null_count():
+            raise ValueError(f"{path}: malformed timestamp; refusing a partial read")
+        if any(df[c].null_count() < parsed[c].null_count() for c in values):
+            raise ValueError(f"{path}: malformed numeric value; refusing a partial read")
+    out = parsed.filter(pl.col(ts).is_not_null())
     if biomet:
         # Biomet columns are named `TA_1_1_1(C)`: the name without its unit.
         out = out.rename({c: re.sub(r"\s*\([^)]*\)\s*$", "", c) for c in out.columns if c != ts})
@@ -348,7 +472,10 @@ class GhgReader(_TextReader):
     """LI-COR .ghg archives: the high-frequency `.data` member."""
 
     def _parse(self, path: Path) -> pl.DataFrame:
-        return _ghg_member(path, self.ts, self.nulls, biomet=False)
+        return _ghg_member(path, self.ts, self.nulls, biomet=False, strict=self.strict)
+
+    def preview(self, path: Path, rows: int) -> pl.DataFrame:
+        return _ghg_member(path, self.ts, self.nulls, biomet=False, strict=True, limit=rows)
 
 
 class GhgBiometReader(_TextReader):
@@ -356,7 +483,10 @@ class GhgBiometReader(_TextReader):
     without their unit suffix (`TA_1_1_1`)."""
 
     def _parse(self, path: Path) -> pl.DataFrame:
-        return _ghg_member(path, self.ts, self.nulls, biomet=True)
+        return _ghg_member(path, self.ts, self.nulls, biomet=True, strict=self.strict)
+
+    def preview(self, path: Path, rows: int) -> pl.DataFrame:
+        return _ghg_member(path, self.ts, self.nulls, biomet=True, strict=True, limit=rows)
 
 
 class TobReader(_TextReader):
@@ -371,6 +501,25 @@ class TobReader(_TextReader):
                 "reading TOB binaries needs the `tob` package (tob-conversor)"
             ) from e
         df = read_tob(path, engine="polars", utc=False)
+        return self._normalize(df)
+
+    def preview(self, path: Path, rows: int) -> pl.DataFrame:
+        from tob import read_tob_chunks
+
+        try:
+            batches = read_tob_chunks(path, chunksize=rows, engine="polars", utc=False)
+        except TypeError as e:
+            raise RuntimeError(
+                "Bounded TOB previews require tob-conversor with Polars batches"
+            ) from e
+        try:
+            return self._normalize(next(batches).head(rows))
+        except StopIteration as e:
+            raise ValueError(f"{path}: no decoded records") from e
+        finally:
+            batches.close()
+
+    def _normalize(self, df: pl.DataFrame) -> pl.DataFrame:
         if self.ts != "TIMESTAMP" and "TIMESTAMP" in df.columns:
             df = df.rename({"TIMESTAMP": self.ts})
         return df.with_columns(

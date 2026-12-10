@@ -236,6 +236,42 @@ what `vortice explain` prints.
 `vortice.inspect(path)` and `vortice.read_facts(path)` describe a data file, and
 `vortice.read_file(path)` returns its records as vortice reads them.
 
+For a verified, optimized copy, use
+`vortice.convert_file(path, output_folder, timezone="America/Sao_Paulo")`.
+It writes daily Zstandard Parquet and verifies every value and type by reading it
+back. Original column names, units, source SHA-256, decoder versions and the
+recorded clock's timezone are retained as metadata. No timestamp is shifted.
+Repeated conversion verifies and reuses existing copies. A strict read refuses
+malformed text records rather than producing a partial copy.
+`vortice.file_tables(path)` includes an archive's optional `"biomet"` table;
+`read_file`, `inspect`, `read_facts` and `convert_file` accept `table="biomet"`.
+Configuration tools add reviewed streams with `StationFile.add_streams(streams)`;
+this preserves site information, equipment, log entries and comments.
+Use `StationFile.update_stream(stream)` to replace an existing base reader
+definition while retaining its id and the station's other fields and comments.
+`vortice.preview_stream(path, stream)` samples the first 20 records with those
+settings and returns parsed values, raw text where available and per-record/column
+findings. It never certifies unsampled records. `read_file` and `inspect` accept
+`stream=stream` to use the same settings for complete reads.
+
+For complete configuration forms, `StationFile.update(station)` accepts a validated
+station definition and retains unchanged TOML and comments. It checks instrument
+models, units and nonempty log replay before writing. An empty log is permitted
+while configuring a new site; processing checks still require an installation.
+`vortice.processing.load(path)` returns a `ProcessingFile`; its `update(processing)`
+and `write(path)` methods preserve comments when changing processing choices.
+Load the written variant with `vortice.load` to check references against the station.
+`vortice.schema("station")["x-catalogs"]` supplies supported unit spellings by
+dimension, gas-density/fraction units, species and role dimensions for selectors.
+These catalogs describe choices; they never infer a source column's unit.
+
+With the current tob-conversor checkout, TOB previews and conversion use bounded
+Polars batches. TOB inspection computes the same range, count and sorted modal
+step as an eager read, spilling timestamp runs to disk when their recorded order
+is not monotone. Conversion can stop between batches/partitions using `cancel=`.
+Older optional tob packages keep the eager inspection/conversion paths; bounded
+TOB previews require tob-conversor's Polars batch API.
+
 ## Before and after a run
 
 - **Fits.** Planar-fit rotation, time-lag optimization and the in-situ spectral
@@ -251,7 +287,29 @@ what `vortice explain` prints.
 
 ## Where to go next
 
+Editors can obtain unit options from `vortice.schema("station")["x-catalogs"]`:
+`role_dimensions` and `units` describe supported conversions, with gas choices
+split by `gas_units` quantity. `role_units` describes expected scales for roles
+that pass values through without conversion. An empty list leaves the source's
+unit unrestricted (for example, instrument diagnostics or custom variables).
+These catalogs never infer a source unit or change a recorded value.
+
 - [CONFIGURATION.md](CONFIGURATION.md): every processing option and its default.
 - [STATION.md](STATION.md): every station field.
 - [DESPIKING.md](DESPIKING.md): choosing a despiking method.
 - `vortice <command> --help` for each command.
+
+### Updating a cumulative output
+
+The Python API accepts an optional `reuse` folder in `vortice.run`. Keep this
+folder across executions with the same scientific configuration. Vortice reuses
+complete blocks only when their settings, period membership and source dependencies
+match, then assembles the whole output and repeats cross-period finalization.
+Input changes are identified by file size and modification time. The previous
+period used to seed storage is included in each block's dependencies. Fitted
+methods, signal-strength drift, profiles and non-EC inputs conservatively widen
+invalidation. Changing settings invalidates every block. Period-error blocks are
+retried. This is independent of `resume`, which continues one interrupted execution
+with its original inputs and period set. A caller publishing a current station
+output should retain its previous revision until the new output finishes without
+cancellation or period errors.

@@ -11,6 +11,8 @@ Generated from the schemas by `make docs`; edit the descriptions in the code, no
 | `schema_version` | `1` |  | `1` |  |
 | `kind` | `"station"` |  | `"station"` |  |
 | `site` | table |  | **required** |  |
+| `crops` | table of table |  | `{}` | Crop ID to definition. Registration alone creates no sowing event, canopy observation or processing parameter. Existing crop tokens remain valid. |
+| `variable_names` | table of string |  | `{}` | Variable ID to human-readable display name. Descriptive metadata only; does not rename source columns, processing references or output columns. |
 | `equipment` | list of table |  | `[]` |  |
 | `instrument_models` | list of table |  | `[]` |  |
 | `streams` | list of table |  | `[]` |  |
@@ -30,6 +32,15 @@ Generated from the schemas by `make docs`; edit the descriptions in the code, no
 | `surface` | string \| none |  |  | Surface description. |
 | `notes` | string \| none |  |  |  |
 | `attachments` | list of string |  | `[]` |  |
+
+## `crops.<id>`
+
+| Key | Type | Unit | Default | Description |
+|---|---|---|---|---|
+| `name` | string |  | **required** | Crop display name; references use the registry key. |
+| `variety` | string \| none |  |  | Variety or cultivar, as recorded. |
+| `source` | string \| none |  |  | Source of the crop identification. |
+| `notes` | string \| none |  |  |  |
 
 ## `equipment[]`
 

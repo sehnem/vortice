@@ -12,7 +12,7 @@ write station TOML themselves; validation, replay and the layout are vortice's.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -20,7 +20,7 @@ from typing import Any
 import tomlkit
 from pydantic import ValidationError
 
-from ..config.station import Entry, Station
+from ..config.station import Entry, Station, Stream
 from .state import StationError, StationState, Timeline, replay
 
 
@@ -57,6 +57,9 @@ class StationFile:
     path: Path | None = None
     _added: tuple[Entry, ...] = field(default=())
     _units: tuple[dict, ...] = field(default=())
+    _streams: tuple[Stream, ...] = field(default=())
+    _updates: tuple[Stream, ...] = field(default=())
+    _replacement: Station | None = None
 
     # Looking at it
 
@@ -104,6 +107,22 @@ class StationFile:
 
     # Changing it
 
+    def update(self, station: Station) -> StationFile:
+        """Replace station settings with a validated definition, preserving comments.
+
+        Used by forms that edit site, equipment, series or dated log entries.
+        Log replay, instrument models, units and required quantities are checked
+        before any file is written. Existing source values are never changed.
+        """
+        from ..config.loader import _instruments, _strict
+
+        value = Station.model_validate(station.model_dump())
+        _instruments(value, self.path or Path("station.toml"))
+        if value.log:
+            replay(value)
+        _strict(value, self.path or Path("station.toml"))
+        return replace(self, station=value, _replacement=value)
+
     def _with(self, entry: Entry) -> Station:
         data = self.station.model_dump(by_alias=True, exclude_none=True)
         data["log"] = [*data["log"], entry.model_dump(by_alias=True, exclude_none=True)]
@@ -149,14 +168,48 @@ class StationFile:
         data = self.station.model_dump(by_alias=True, exclude_none=True)
         data["equipment"] = [*data["equipment"], unit]
         new = Station.model_validate(data)
-        return StationFile(new, self.text, self.path, self._added, (*self._units, unit))
+        return replace(self, station=new, _units=(*self._units, unit))
+
+    def add_streams(self, streams: list[Stream]) -> StationFile:
+        """Return a station with additional validated streams, preserving its log.
+
+        Stream ids must be new and distinct. Variables and equipment are never
+        inferred here; callers can preview and add installation entries separately.
+        """
+        ids = [s.id for s in (*self.station.streams, *streams)]
+        if len(ids) != len(set(ids)):
+            raise ValueError("stream ids must be distinct")
+        data = self.station.model_dump(by_alias=True, exclude_none=True)
+        data["streams"] = [
+            s.model_dump(exclude_none=True) for s in (*self.station.streams, *streams)
+        ]
+        new = Station.model_validate(data)
+        return replace(self, station=new, _streams=(*self._streams, *streams))
+
+    def update_stream(self, stream: Stream) -> StationFile:
+        """Replace the stream with this id, preserving all other station settings.
+
+        The id is retained because log variables refer to it. This edits the base
+        reader definition; time-dependent sampling/clock changes belong in log
+        entries and are never inferred by this method.
+        """
+        if not any(s.id == stream.id for s in self.station.streams):
+            raise ValueError(f"No stream {stream.id!r}")
+        data = self.station.model_dump(by_alias=True, exclude_none=True)
+        data["streams"] = [
+            s.model_dump(exclude_none=True)
+            for s in (stream if s.id == stream.id else s for s in self.station.streams)
+        ]
+        new = Station.model_validate(data)
+        updates = (*(s for s in self._updates if s.id != stream.id), stream)
+        return replace(self, station=new, _updates=updates)
 
     def add(self, entry: Entry) -> StationFile:
         """A new station with the entry; this one is unchanged. Raises on an entry that
         doesn't validate or replay."""
         new = self._with(entry)
         replay(new)
-        return StationFile(new, self.text, self.path, (*self._added, entry), self._units)
+        return replace(self, station=new, _added=(*self._added, entry))
 
     def write(self, path: str | Path | None = None) -> Path:
         """The file in the canonical layout, comments kept, added entries appended."""
@@ -166,6 +219,29 @@ class StationFile:
         if target is None:
             raise ValueError("no path to write to")
         doc = tomlkit.parse(self.text)
+        if self._streams:
+            if "streams" not in doc:
+                doc["streams"] = tomlkit.aot()
+            for stream in self._streams:
+                doc["streams"].append(stream.model_dump(exclude_defaults=True, exclude_none=True))
+        for stream in self._updates:
+            table = next(t for t in doc["streams"] if t["id"] == stream.id)
+            old = Stream.model_validate(table).model_dump()
+            for key, value in stream.model_dump().items():
+                if value == old[key]:
+                    continue
+                if value is None:
+                    if key in table:
+                        del table[key]
+                elif isinstance(value, dict) and key in table:
+                    for nested, v in value.items():
+                        if v is None:
+                            if nested in table[key]:
+                                del table[key][nested]
+                        else:
+                            table[key][nested] = v
+                else:
+                    table[key] = value
         if self._units:
             if "equipment" not in doc:
                 doc["equipment"] = tomlkit.array()
@@ -177,6 +253,11 @@ class StationFile:
                 doc["log"] = tomlkit.aot()
             for e in self._added:
                 doc["log"].append(_table(e))  # type: ignore[union-attr]
+        if self._replacement is not None:
+            from ..config._edit import patch
+
+            before = Station.model_validate(doc).model_dump(by_alias=True)
+            patch(doc, before, self.station.model_dump(by_alias=True))
         target.write_text(fmt(tomlkit.dumps(doc)), encoding="utf-8")
         return target
 

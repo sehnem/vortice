@@ -24,3 +24,37 @@ def test_processing_schema_and_cli(capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["title"] == "Processing"
     assert out["$schema"].endswith("2020-12/schema")
+
+
+def test_editor_units_are_supported_and_gas_quantities_are_separate():
+    from vortice.data.units import Dimension, conversion
+
+    choices = schema("station")["x-catalogs"]
+    assert choices["role_dimensions"]["wind_u"] == "velocity"
+    assert choices["role_dimensions"]["air_pressure"] == "pressure"
+    assert "degC" in choices["units"]["temperature"]
+    assert "kPa" in choices["units"]["pressure"]
+    for dim, spellings in choices["units"].items():
+        for unit in spellings:
+            assert conversion(Dimension(dim), unit, "co2").unit == unit
+    assert "mmol m-3" in choices["gas_units"]["molar_density"]
+    assert "ppm" not in choices["gas_units"]["molar_density"]
+    assert "ppm" in choices["gas_units"]["mole_fraction"]
+    assert "mmol m-3" not in choices["gas_units"]["mixing_ratio"]
+    assert set(choices["species"]) == {"co2", "h2o", "ch4", "n2o"}
+
+
+def test_passthrough_unit_choices_do_not_imply_scale_conversions():
+    from vortice.data.roles import ROLES, Role
+
+    choices = schema("station")["x-catalogs"]["role_units"]
+    assert set(choices) == {role.value for role, info in ROLES.items() if info.dimension is None}
+    assert choices["relative_humidity"] == ["%"]
+    for role in ("global_radiation", "net_radiation", "longwave_in", "soil_heat_flux"):
+        assert choices[role] == ["W m-2"]
+    assert choices["ppfd"] == ["umol m-2 s-1", "µmol m-2 s-1"]
+    assert choices["precipitation"] == ["mm"]
+    assert choices["wind_direction"] == ["deg"]
+    for role in (Role.SOIL_WATER_CONTENT, Role.SIGNAL_STRENGTH, Role.DIAGNOSTIC, Role.USER):
+        assert choices[role] == []
+        assert ROLES[role].dimension is None

@@ -9,6 +9,7 @@ __version__ = "0.1.0"
 
 from . import (
     _threads,  # noqa: F401  (first: pins thread pools before NumPy and Polars load)
+    processing,
     station,
 )
 from .api import (
@@ -31,6 +32,7 @@ from .api import (
 from .config.loader import ConfigError
 from .events import (
     BlockFinished,
+    BlockReused,
     CancelToken,
     FitFinished,
     FitStarted,
@@ -40,13 +42,17 @@ from .events import (
     RunSummary,
     Warning,
 )
-from .io.facts import Fact, Inspection, inspect, read_facts, read_file
+from .io.convert import Conversion, convert_file
+from .io.facts import Fact, Inspection, file_tables, inspect, read_facts, read_file
+from .io.preview import StreamPreview, preview_stream
 
 __all__ = [
     "BlockFinished",
+    "BlockReused",
     "CancelToken",
     "CheckReport",
     "ConfigError",
+    "Conversion",
     "DeploymentPlan",
     "Explanation",
     "Fact",
@@ -60,15 +66,20 @@ __all__ = [
     "RunFinished",
     "RunResult",
     "RunSummary",
+    "StreamPreview",
     "Warning",
     "__version__",
     "check",
+    "convert_file",
     "explain",
+    "file_tables",
     "fit",
     "footprint_climatology",
     "inspect",
     "load",
     "plan",
+    "preview_stream",
+    "processing",
     "read_facts",
     "read_file",
     "run",

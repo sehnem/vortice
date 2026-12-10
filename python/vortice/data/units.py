@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import TypedDict
 
 import numpy as np
 import numpy.typing as npt
@@ -183,6 +184,54 @@ def _gas_conversion(species: str, token: str) -> Callable[[Array], Array] | None
 
 class UnitError(ValueError):
     """A unit spelling vortice doesn't recognize for a variable's dimension."""
+
+
+class UnitCatalogs(TypedDict):
+    units: dict[str, list[str]]
+    gas_units: dict[str, list[str]]
+    species: list[str]
+
+
+def catalogs() -> UnitCatalogs:
+    """Unit choices for editors, derived from the conversion tables.
+
+    Catalogs describe supported spellings, not a unit inferred for a source
+    column. Gas density and fraction spellings are listed separately so an editor
+    can filter by the declared quantity. Conversion arithmetic is unchanged.
+    """
+    display = {
+        "k": "K",
+        "°c": "°C",
+        "degc": "degC",
+        "°f": "°F",
+        "degf": "degF",
+        "pa": "Pa",
+        "hpa": "hPa",
+        "kpa": "kPa",
+        "mmhg": "mmHg",
+    }
+    tables = {
+        Dimension.TEMPERATURE.value: _TEMPERATURE,
+        Dimension.PRESSURE.value: _PRESSURE,
+        Dimension.VELOCITY.value: _VELOCITY,
+        Dimension.FLOW_RATE.value: _FLOW_RATE,
+        Dimension.GAS.value: _GAS_TOKENS,
+    }
+    units = {
+        dim: list(dict.fromkeys(display.get(key, key) for key in table))
+        for dim, table in tables.items()
+    }
+    density = [key for key, token in _GAS_TOKENS.items() if token.endswith("_m3")]
+    fractions = [key for key, token in _GAS_TOKENS.items() if token.endswith("_mol")]
+    return {
+        "units": units,
+        "gas_units": {
+            "molar_density": density,
+            "mole_fraction": fractions,
+            "mixing_ratio": fractions,
+        },
+        "species": list(_MOLAR_MASS),
+    }
 
 
 def conversion(dimension: Dimension, unit: str, species: str | None = None) -> Conversion:

@@ -456,10 +456,29 @@ class InstrumentModel(Model):
         return self
 
 
+class CropDefinition(Model):
+    name: str = Field(
+        min_length=1, description="Crop display name; references use the registry key."
+    )
+    variety: str | None = Field(None, description="Variety or cultivar, as recorded.")
+    source: str | None = Field(None, description="Source of the crop identification.")
+    notes: str | None = None
+
+
 class Station(Model):
     schema_version: Literal[1] = 1
     kind: Literal["station"] = "station"
     site: Site
+    crops: dict[str, CropDefinition] = Field(
+        default_factory=dict,
+        description="Crop ID to definition. Registration alone creates no sowing event, "
+        "canopy observation or processing parameter. Existing crop tokens remain valid.",
+    )
+    variable_names: dict[str, str] = Field(
+        default_factory=dict,
+        description="Variable ID to human-readable display name. Descriptive metadata only; "
+        "does not rename source columns, processing references or output columns.",
+    )
     equipment: list[Equipment] = Field(default_factory=list)
     instrument_models: list[InstrumentModel] = Field(default_factory=list)
     streams: list[Stream] = Field(default_factory=list)

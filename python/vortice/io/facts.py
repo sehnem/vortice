@@ -15,7 +15,10 @@ from __future__ import annotations
 
 import configparser
 import csv
+import json
+import re
 import zipfile
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -23,6 +26,8 @@ from typing import Literal
 
 import numpy as np
 import polars as pl
+
+from ..config.station import Stream
 
 _US = timedelta(microseconds=1)
 
@@ -79,17 +84,25 @@ def _ghg(path: Path) -> list[Fact]:
         text = zf.read(names[0]).decode("utf-8", "replace")
         data = [n for n in zf.namelist() if n.endswith(".data") and not n.endswith("-biomet.data")]
         preamble = []
+        data_columns: list[str] = []
         if data:
             with zf.open(data[0]) as f:
                 for raw in f:
                     line = raw.decode("utf-8", "replace").rstrip("\r\n")
                     if line.startswith("DATAH"):
+                        data_columns = line.split("\t")[1:]
                         break
                     preamble.append(line)
     cp = configparser.ConfigParser(interpolation=None, strict=False)
     cp.read_string("\n".join(ln for ln in text.splitlines() if not ln.startswith(";")))
     src = f"{path.name}:{names[0]}"
     out: list[Fact] = []
+    for name in data_columns:
+        source = f"{path.name}:{data[0]}:DATAH"
+        out.append(Fact(f"column.{name}.original_name", name, source))
+        match = re.match(r"^.*?\s*\(([^)]*)\)\s*$", name)
+        if match:
+            out.append(Fact(f"column.{name}.unit_in", match[1], source))
 
     def add(key: str, value, where: str) -> None:
         if value not in ("", None):
@@ -173,18 +186,33 @@ def _campbell(path: Path) -> list[Fact]:
 
 def _parquet(path: Path) -> list[Fact]:
     meta = pl.read_parquet_metadata(path)
-    return [
+    original = json.loads(meta.get("vortice.source.facts", "[]"))
+    return [Fact(**f) for f in original] + [
         Fact(f"parquet.{k}", v[:2000], path.name)
         for k, v in meta.items()
         if not k.startswith("ARROW:") and k != "pandas"
     ]
 
 
-def read_facts(path: str | Path) -> list[Fact]:
+def read_facts(path: str | Path, *, table: str = "data") -> list[Fact]:
     """The site and instrument facts the file states, each with its source."""
     p = Path(path)
     kind = sniff(p)
     if kind == "ghg":
+        if table == "biomet":
+            with zipfile.ZipFile(p) as zf:
+                member = next(n for n in zf.namelist() if n.endswith("-biomet.data"))
+                with zf.open(member) as f:
+                    header = next(line.decode("utf-8") for line in f if line.startswith(b"DATAH"))
+            facts = []
+            for name in header.rstrip("\r\n").split("\t")[1:]:
+                match = re.match(r"^(.*?)\s*\(([^)]*)\)\s*$", name)
+                col = match[1].rstrip() if match else name
+                src = f"{p.name}:{member}:DATAH"
+                facts.append(Fact(f"column.{col}.original_name", name, src))
+                if match:
+                    facts.append(Fact(f"column.{col}.unit_in", match[2], src))
+            return facts
         return _ghg(p)
     if kind in ("toa5", "tob"):
         return _campbell(p)
@@ -217,8 +245,9 @@ def _stream(path: Path, kind: str):
     elif kind == "csv":
         with path.open(encoding="latin-1") as f:
             column = next(csv.reader([f.readline()]))[0]
-    formats: dict[str, Literal["parquet", "toa5", "csv", "ghg", "tob"]] = {
+    formats: dict[str, Literal["parquet", "toa5", "csv", "ghg", "ghg_biomet", "tob"]] = {
         "ghg": "ghg",
+        "ghg_biomet": "ghg_biomet",
         "parquet": "parquet",
         "toa5": "toa5",
         "tob": "tob",
@@ -232,12 +261,30 @@ def _stream(path: Path, kind: str):
     )
 
 
-def _read(p: Path, columns: list[str] | None) -> tuple[pl.DataFrame, str, str]:
+def _read(
+    p: Path,
+    columns: list[str] | None,
+    strict: bool = False,
+    table: str = "data",
+    stream: Stream | None = None,
+) -> tuple[pl.DataFrame, str, str]:
     from .readers import _TextReader, reader_for
 
     kind = sniff(p)
-    stream = _stream(p, kind)
+    if table != "data":
+        if table != "biomet" or kind != "ghg":
+            raise ValueError(f"{p}: table {table!r} is not available")
+        kind = "ghg_biomet"
+    if stream is None:
+        stream = _stream(p, kind)
+    else:
+        from .preview import confirm_stream
+
+        confirm_stream(p, stream)
+        kind = stream.format
     reader = reader_for(stream)
+    if isinstance(reader, _TextReader):
+        reader.strict = strict
     if columns is None and isinstance(reader, _TextReader):
         df = reader.frame(p)  # every column, text columns included
     else:
@@ -245,23 +292,52 @@ def _read(p: Path, columns: list[str] | None) -> tuple[pl.DataFrame, str, str]:
     return df, kind, stream.timestamp.column
 
 
-def read_file(path: str | Path, columns: list[str] | None = None) -> pl.DataFrame:
+def read_file(
+    path: str | Path,
+    columns: list[str] | None = None,
+    *,
+    strict: bool = False,
+    table: str = "data",
+    stream: Stream | None = None,
+) -> pl.DataFrame:
     """A file's records as vortice reads them: the format sniffed from its bytes, the
     readers' default settings, the timestamp column first, values as recorded.
-    `columns` selects columns (the timestamp is always included); unset: all."""
-    return _read(Path(path), columns)[0]
+    `columns` selects columns (the timestamp is always included); unset: all.
+    `strict` refuses malformed text records rather than warning and omitting them.
+    `table="biomet"` selects the embedded LI-COR biomet table.
+    `stream` applies its explicit timestamp, delimiter, header and missing-token settings.
+    """
+    return _read(Path(path), columns, strict, table, stream)[0]
 
 
-def inspect(path: str | Path, frame: pl.DataFrame | None = None) -> Inspection:
+def inspect(
+    path: str | Path,
+    frame: pl.DataFrame | None = None,
+    *,
+    strict: bool = False,
+    table: str = "data",
+    stream: Stream | None = None,
+) -> Inspection:
     """The sniffed format, the columns, the time span and the modal timestamp step.
     `frame`: the file's records as `read_file(path)` returned them, so a caller that
     already holds them does not read the file twice."""
     p = Path(path)
+    if frame is None and table == "data" and sniff(p) == "tob":
+        bounded = _inspect_tob(p, stream)
+        if bounded is not None:
+            return bounded
     if frame is None:
-        df, kind, ts = _read(p, None)
+        df, kind, ts = _read(p, None, strict, table, stream)
     else:
         kind = sniff(p)
-        df, ts = frame, _stream(p, kind).timestamp.column
+        if table == "biomet" and kind == "ghg":
+            kind = "ghg_biomet"
+        if stream is not None:
+            from .preview import confirm_stream
+
+            confirm_stream(p, stream)
+            kind = stream.format
+        df, ts = frame, (stream or _stream(p, kind)).timestamp.column
     first = last = step = None
     if ts in df.columns:
         us = df[ts].drop_nulls().sort().dt.epoch("us").to_numpy()
@@ -274,6 +350,117 @@ def inspect(path: str | Path, frame: pl.DataFrame | None = None) -> Inspection:
     return Inspection(
         p, kind, tuple(c for c in df.columns if c != ts), first, last, step, df.height, ts
     )
+
+
+def _inspect_tob(path: Path, stream: Stream | None) -> Inspection | None:
+    """Exact batch summary, using a disk-backed sort when timestamps are unordered."""
+    from tob import read_tob_chunks
+
+    from .preview import confirm_stream
+    from .readers import TobReader
+
+    configured = stream or _stream(path, "tob")
+    confirm_stream(path, configured)
+    reader = TobReader(configured)
+    counts: Counter[int] = Counter()
+    first = last = previous = None
+    columns: tuple[str, ...] = ()
+    records = 0
+    needs_sort = False
+    try:
+        batches = read_tob_chunks(path, engine="polars", chunksize=128_000, utc=False)
+    except TypeError:  # older optional tob packages retain the eager inspection path
+        return None
+    try:
+        for batch in batches:
+            frame = reader._normalize(batch)
+            if not columns:
+                columns = tuple(c for c in frame.columns if c != reader.ts)
+            records += frame.height
+            us = frame[reader.ts].drop_nulls().dt.epoch("us").to_numpy()
+            if not us.size:
+                continue
+            diffs = np.diff(us)
+            if (diffs < 0).any() or (previous is not None and us[0] < previous):
+                needs_sort = True
+                break
+            if previous is not None:
+                counts[int(us[0] - previous)] += 1
+            values, frequency = np.unique(diffs, return_counts=True)
+            counts.update({int(v): int(n) for v, n in zip(values, frequency, strict=True)})
+            if len(counts) > 10_000:
+                needs_sort = True
+                break
+            if first is None:
+                first = int(us[0])
+            last = previous = int(us[-1])
+    finally:
+        batches.close()
+    if needs_sort:
+        del batch, frame, us, diffs
+        return _inspect_tob_sorted(path, configured)
+    if not records:
+        return None
+    step = max(counts, key=lambda v: (counts[v], -v)) / 1e6 if counts else None
+    epoch = datetime(1970, 1, 1)
+    return Inspection(
+        path,
+        "tob",
+        columns,
+        epoch + first * _US if first is not None else None,
+        epoch + last * _US if last is not None else None,
+        step,
+        records,
+        reader.ts,
+    )
+
+
+def _inspect_tob_sorted(path: Path, configured: Stream) -> Inspection:
+    from tob import read_tob_chunks
+
+    from ._timestamp_sort import sorted_steps
+    from .readers import TobReader
+
+    reader = TobReader(configured)
+    columns: tuple[str, ...] = ()
+    records = 0
+
+    def timestamps():
+        nonlocal columns, records
+        batches = read_tob_chunks(path, engine="polars", chunksize=128_000, utc=False)
+        try:
+            for batch in batches:
+                frame = reader._normalize(batch)
+                if not columns:
+                    columns = tuple(c for c in frame.columns if c != reader.ts)
+                records += frame.height
+                yield frame[reader.ts].drop_nulls().dt.epoch("us").to_numpy()
+        finally:
+            batches.close()
+
+    first, last, counts = sorted_steps(timestamps())
+    step = max(counts, key=lambda v: (counts[v], -v)) / 1e6 if counts else None
+    epoch = datetime(1970, 1, 1)
+    return Inspection(
+        path,
+        "tob",
+        columns,
+        epoch + first * _US if first is not None else None,
+        epoch + last * _US if last is not None else None,
+        step,
+        records,
+        reader.ts,
+    )
+
+
+def file_tables(path: str | Path) -> tuple[str, ...]:
+    """The recorded tables of a file, including LI-COR's optional biomet table."""
+    p = Path(path)
+    if sniff(p) == "ghg":
+        with zipfile.ZipFile(p) as zf:
+            if any(n.endswith("-biomet.data") for n in zf.namelist()):
+                return ("data", "biomet")
+    return ("data",)
 
 
 def _all_columns(path: Path, kind: str, reader) -> list[str]:

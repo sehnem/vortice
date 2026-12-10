@@ -305,9 +305,10 @@ def describe(table: str, name: str) -> Column:
     fixed parts)."""
     import re
 
-    for c in PATTERNS:
-        if c.table not in (table, "*"):
-            continue
+    candidates = [c for c in PATTERNS if c.table in (table, "*")]
+    # Bare variable patterns must not shadow coverage, test flags or time keys.
+    candidates.sort(key=lambda c: len(re.sub(r"\{[a-z]\}", "", c.name)), reverse=True)
+    for c in candidates:
         rx = "^" + re.sub(r"\\\{[a-z]\\\}", ".+", re.escape(c.name)) + "$"
         if re.match(rx, name):
             return Column(name, table, c.unit, c.description)

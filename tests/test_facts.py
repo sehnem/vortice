@@ -57,6 +57,11 @@ def test_ghg_facts_units_and_inspect(tmp_path: Path):
     f = {x.key: x.value for x in read_facts(p)}
     assert f["site.altitude_m"] == 12.5 and f["instrument.1.height_m"] == 2.5
     assert f["instrument.2.separation_north_m"] == 0.2  # cm in the metadata
+    assert f["column.CO2 (mmol/m^3).original_name"] == "CO2 (mmol/m^3)"
+    assert f["column.CO2 (mmol/m^3).unit_in"] == "mmol/m^3"
+    assert f["column.Aux 1 - U (m/s).unit_in"] == "m/s"
+    unit = next(x for x in read_facts(p) if x.key == "column.CO2 (mmol/m^3).unit_in")
+    assert unit.source.endswith(":DATAH")
     i = inspect(p)
     assert i.records == 20 and i.step_s == 0.1 and "CO2 (mmol/m^3)" in i.columns
 

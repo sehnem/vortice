@@ -50,19 +50,50 @@ def _annotate(node: Any) -> None:
 
 def schema(kind: str) -> dict[str, Any]:
     """The JSON Schema of a `station` or `processing` file."""
-    from ..data.roles import Role
+    from ..data.roles import ROLES, Role
+    from ..data.units import catalogs
     from ..instruments import MODELS
+    from ..outputs.columns import FLUX_COLUMNS, PATTERNS, PERIOD_COLUMNS
     from .station import Event
 
     model = {"station": Station, "processing": Processing}[kind]
     out = model.model_json_schema()
     _annotate(out)
     out["$schema"] = "https://json-schema.org/draft/2020-12/schema"
+    unit_choices = catalogs()
     out["x-catalogs"] = {
         "instrument_models": {
             k: {"kind": m.kind, "path_type": m.path_type} for k, m in sorted(MODELS.items())
         },
         "roles": [r.value for r in Role],
         "events": [e.value for e in Event],
+        "role_dimensions": {
+            role.value: info.dimension.value if info.dimension else None
+            for role, info in ROLES.items()
+        },
+        # These roles pass values through (engine.biomet._converted). Offer only
+        # the existing expected scale, not alternate scales that need conversion.
+        # Spellings follow station.draft._BIOMET_UNITS / outputs.columns. An
+        # empty list means the source defines the unit (e.g. % versus m3 m-3 for
+        # soil moisture); it must not fall back to a catalog of unrelated units.
+        "role_units": {
+            Role.RELATIVE_HUMIDITY.value: ["%"],
+            Role.GLOBAL_RADIATION.value: ["W m-2"],
+            Role.NET_RADIATION.value: ["W m-2"],
+            Role.LONGWAVE_IN.value: ["W m-2"],
+            Role.SOIL_HEAT_FLUX.value: ["W m-2"],
+            Role.PPFD.value: ["umol m-2 s-1", "µmol m-2 s-1"],
+            Role.PRECIPITATION.value: ["mm"],
+            Role.WIND_DIRECTION.value: ["deg"],
+            Role.SOIL_WATER_CONTENT.value: [],
+            Role.SIGNAL_STRENGTH.value: [],
+            Role.DIAGNOSTIC.value: [],
+            Role.USER.value: [],
+        },
+        **unit_choices,
     }
+    out["x-catalogs"]["measurement_units"] = sorted(
+        {c.unit for c in (*FLUX_COLUMNS, *PATTERNS, *PERIOD_COLUMNS) if c.unit}
+        | {unit for choices in unit_choices["units"].values() for unit in choices}
+    )
     return out

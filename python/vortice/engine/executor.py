@@ -221,6 +221,7 @@ def run_parallel(
     cancel=None,
     spill_dir: Path | None = None,
     resume: bool = False,
+    reuse: Path | None = None,
 ):
     """Process `keys` (every period in [start, end] when None) in blocks across
     `workers` processes, after the passes; returns one TableWriter with every block's
@@ -242,6 +243,7 @@ def run_parallel(
             spill_dir,
             resume,
             pool,
+            reuse,
         )
     finally:
         if pool is not None:
@@ -262,6 +264,7 @@ def _run_parallel(
     spill_dir: Path | None,
     resume: bool,
     pool: ProcessPoolExecutor | None,
+    reuse: Path | None = None,
 ):
 
     from ..io.stream import discover
@@ -294,6 +297,7 @@ def _run_parallel(
                 spill_dir / name if spill_dir is not None else None,
                 resume,
                 pool,
+                reuse / name if reuse is not None else None,
             )
             merged.extend(part)
             merged.system_fits[name] = part.fits
@@ -348,8 +352,47 @@ def _run_parallel(
     if manifest is not None:
         done = manifest.open(merged, resume)
     todo = [i for i, b in enumerate(blocks) if (b.start.isoformat(), b.end.isoformat()) not in done]
-    for j, part in _map_blocks([blocks[i] for i in todo], pool, workers, cancel):
-        i = todo[j]
+    from .reuse import BlockCache
+
+    cache = (
+        BlockCache(
+            reuse,
+            cfg,
+            src,
+            global_ec=bool(needed)
+            or cfg.processing.processing.drift.method == "signal_strength"
+            or any(entry.profiles for entry in cfg.station.log),
+        )
+        if reuse is not None
+        else None
+    )
+    cache_keys = (
+        {i: cache.key(keys[i * block_size : (i + 1) * block_size]) for i in todo}
+        if cache is not None
+        else {}
+    )
+
+    def parts():
+        pending = []
+        for i in todo:
+            if cancel is not None and cancel.cancelled:
+                return
+            part = cache.load(cache_keys[i]) if cache is not None else None
+            if part is None:
+                pending.append(i)
+            else:
+                ev.emit(
+                    on_event,
+                    ev.BlockReused(label, len(part.periods), blocks[i].start, blocks[i].end),
+                )
+                yield i, part
+        for j, part in _map_blocks([blocks[i] for i in pending], pool, workers, cancel):
+            i = pending[j]
+            if cache is not None:
+                cache.store(cache_keys[i], part)
+            yield i, part
+
+    for i, part in parts():
         merged.extend(part)
         merged.spill()  # with a spill folder, the block's rows leave memory
         b = blocks[i]

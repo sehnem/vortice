@@ -22,3 +22,12 @@ def test_rows_match_the_registry():
     assert period_keys == {c.name for c in PERIOD_COLUMNS}
     known = {c.name for c in (*FLUX_COLUMNS, *gas_columns(w.gas_ids))}
     assert set(w.fluxes[0]) - known == set()
+
+
+def test_specific_optional_column_units_precede_catch_all_patterns():
+    from vortice.outputs.columns import describe
+
+    assert describe("biomet", "coverage_rain").unit == "%"
+    assert describe("biomet", "period_start").unit == ""
+    assert describe("qc_tests", "st_diff_co2").unit == "%"
+    assert describe("biomet", "rain").unit == "unit of the variable"

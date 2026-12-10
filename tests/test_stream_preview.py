@@ -120,8 +120,7 @@ def test_update_stream_keeps_comments_logs_and_later_edits(tmp_path):
 
 
 def test_older_optional_tob_packages_keep_the_existing_eager_paths(tmp_path, monkeypatch):
-    import tob
-
+    tob = pytest.importorskip("tob")
     path = (
         Path(__file__).resolve().parents[3]
         / "warehouse/raw_cache/vortice_fixtures/tob1_cs111/CS_111.dat"

@@ -45,12 +45,12 @@ Issues = "https://github.com/sehnem/vortice/issues"
 dev = [
     "pytest>=8",
     "hypothesis>=6",
-    "ruff==0.17.6",
-    "ty==1.1.0",
+    "ruff==0.17.7",
+    "ty==1.4.0",
     "maturin>=1.7,<2",
     "pre-commit>=4",
 ]
-docs = ["zensical==0.1.5"]
+docs = ["zensical==0.1.6"]
 
 [tool.maturin]
 python-source = "python"

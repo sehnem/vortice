@@ -43,9 +43,7 @@ class Event(StrEnum):
     VISIT = "visit"
     PROGRAM_CHANGE = "program_change"
     CALIBRATION = "calibration"
-    SOWING = "sowing"
     EMERGENCE = "emergence"
-    HARVEST = "harvest"
     CUTTING = "cutting"
     GRAZING_START = "grazing_start"
     GRAZING_END = "grazing_end"
@@ -59,8 +57,6 @@ class Event(StrEnum):
 
 SEASON_BOUNDARIES: frozenset[Event] = frozenset(
     {
-        Event.SOWING,
-        Event.HARVEST,
         Event.CUTTING,
         Event.GRAZING_START,
         Event.GRAZING_END,
@@ -338,7 +334,6 @@ class Entry(Model):
     event: Event | None = Field(
         None, description="What happened; the fields below say what changed."
     )
-    crop: str | None = Field(None, description="The crop from now on.")
     source: str | None = Field(None, description="Where the information comes from.")
     attachments: list[str] = Field(default_factory=list)
     deployment: str | None = Field(
@@ -390,8 +385,6 @@ class Entry(Model):
             raise ValueError("an interval entry (`from`/`to`) can't change the station")
         if self.at is not None and self.flag is not None:
             raise ValueError("`flag` needs an interval (`from`/`to`), not `at`")
-        if self.crop is not None and self.event is not Event.SOWING:
-            raise ValueError('`crop` goes with `event = "sowing"`')
         for item in self.remove:
             kind, _, ident = item.partition(".")
             if kind not in ("positions", "variables", "obstacles", "profiles") or not ident:
@@ -445,6 +438,9 @@ class InstrumentModel(Model):
     cross_wind_angle_deg: float | None = None
     angle_of_attack: Literal["nakai_06", "nakai_12"] | None = None
     diagnostic_ok_codes: list[int] | None = None
+    diagnostic_flag_mask: int | None = Field(
+        None, gt=0, description="The bits of the sonic's diagnostic word that are fault flags."
+    )
     gas_head: str | None = Field(
         None, description="An integrated sonic's analyzer head: its model id."
     )
@@ -466,14 +462,86 @@ class CropDefinition(Model):
     notes: str | None = None
 
 
+class HeightPoint(Model):
+    """One measured canopy height of a planting."""
+
+    at: datetime | date = Field(description="When it was measured (in the site time zone).")
+    height_m: float = Field(ge=0.0, description="Canopy height, m.")
+    note: str | None = None
+    source: str | None = Field(None, description="Where the measurement comes from.")
+
+    @property
+    def time(self) -> datetime:
+        return as_datetime(self.at)
+
+
+class Planting(Model):
+    """One crop on the field, from planting to harvest. Plantings may overlap (a crop
+    sown into one not yet harvested) and the field is bare between them. A permanent
+    vegetation (a grassland, an orchard) has no harvest and may be older than the
+    record; what is cut from it is a `cutting` log entry."""
+
+    id: str = Field(min_length=1)
+    crop: str = Field(min_length=1, description="A key of `crops`.")
+    planted: datetime | date | None = Field(
+        None, description="Planting date; may be left out only for a permanent vegetation."
+    )
+    harvested: datetime | date | None = Field(
+        None, description="Harvest (or removal) date; left out while it is standing."
+    )
+    permanent: bool = Field(False, description="A perennial vegetation, not harvested yearly.")
+    stubble_height_m: float = Field(
+        0.0, ge=0.0, description="Height left standing after the harvest, m."
+    )
+    heights: list[HeightPoint] = Field(
+        default_factory=list, description="Canopy heights measured as it grows."
+    )
+    note: str | None = None
+    source: str | None = Field(None, description="Where the dates come from.")
+
+    @property
+    def start(self) -> datetime | None:
+        return None if self.planted is None else as_datetime(self.planted)
+
+    @property
+    def end(self) -> datetime | None:
+        return None if self.harvested is None else as_datetime(self.harvested)
+
+    def standing(self, t: datetime) -> bool:
+        """Whether it is on the field in the period ending at `t`."""
+        start, end = self.start, self.end
+        return (start is None or start < t) and (end is None or t <= end)
+
+    @model_validator(mode="after")
+    def _dates(self) -> Planting:
+        start, end = self.start, self.end
+        if start is None and not self.permanent:
+            raise ValueError(f"planting {self.id!r} needs `planted` (or `permanent = true`)")
+        if start is not None and end is not None and end <= start:
+            raise ValueError(f"planting {self.id!r}: `harvested` must be after `planted`")
+        times = [h.time for h in self.heights]
+        if len(set(times)) != len(times):
+            raise ValueError(f"planting {self.id!r}: two heights at one time")
+        for t in times:
+            if (start is not None and t < start) or (end is not None and t > end):
+                raise ValueError(
+                    f"planting {self.id!r}: the height of {t:%Y-%m-%d %H:%M} is outside "
+                    "its planting and harvest dates"
+                )
+        return self
+
+
 class Station(Model):
     schema_version: Literal[1] = 1
     kind: Literal["station"] = "station"
     site: Site
     crops: dict[str, CropDefinition] = Field(
         default_factory=dict,
-        description="Crop ID to definition. Registration alone creates no sowing event, "
-        "canopy observation or processing parameter. Existing crop tokens remain valid.",
+        description="Crop ID to definition. What grows when is in `plantings`.",
+    )
+    plantings: list[Planting] = Field(
+        default_factory=list,
+        description="The crops on the field over time; they give the canopy height.",
     )
     variable_names: dict[str, str] = Field(
         default_factory=dict,
@@ -492,9 +560,33 @@ class Station(Model):
             ("equipment", self.equipment),
             ("streams", self.streams),
             ("series", self.series),
+            ("plantings", self.plantings),
         ):
             ids = [i.id for i in items]
             dup = {i for i in ids if ids.count(i) > 1}
             if dup:
                 raise ValueError(f"duplicate {name} ids: {sorted(dup)}")
+        return self
+
+    def crop_events(self) -> list[tuple[datetime, str, Planting]]:
+        """(time, "planting" or "harvest", planting) in time order."""
+        found = []
+        for p in self.plantings:
+            if p.start is not None:
+                found.append((p.start, "planting", p))
+            if p.end is not None:
+                found.append((p.end, "harvest", p))
+        return sorted(found, key=lambda x: x[0])
+
+    @model_validator(mode="after")
+    def _canopy(self) -> Station:
+        unknown = sorted({p.crop for p in self.plantings} - set(self.crops))
+        if unknown:
+            raise ValueError(f"plantings of crops not declared in `crops`: {unknown}")
+        for s in self.series:
+            if self.plantings and s.quantity == "canopy_height" and s.file:
+                raise ValueError(
+                    f"series {s.id!r}: with `plantings`, canopy heights belong to a "
+                    "planting's `heights`, not to a file"
+                )
         return self

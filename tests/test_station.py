@@ -80,8 +80,8 @@ def test_display_names_leave_variable_bindings_digests_and_deployments_unchanged
     assert named.model_dump()["variable_names"] == {"co2": "CO₂ concentration"}
 
 
-def test_crop_definitions_are_metadata_and_preserve_legacy_crop_tokens():
-    original = station(INSTALL, {"at": "2024-02-01", "event": "sowing", "crop": "legacy-wheat"})
+def test_crop_definitions_alone_change_no_state():
+    original = station(INSTALL)
     defined = Station.model_validate(
         {
             **original.model_dump(),
@@ -93,7 +93,7 @@ def test_crop_definitions_are_metadata_and_preserve_legacy_crop_tokens():
     assert defined.log == original.log
     assert defined.crops["wheat"].variety == "Recorded cultivar"
     assert [s.digest for s in replay(defined).states] == [s.digest for s in replay(original).states]
-    assert replay(defined).states[-1].crop == "legacy-wheat"
+    assert replay(defined).states[-1].crops == ()
 
 
 def test_interval_entries_cannot_change_state() -> None:

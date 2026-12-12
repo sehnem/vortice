@@ -111,29 +111,24 @@ def test_thermal_time_by_hand():
         SeriesModel(p, [day(-1)], "thermal_time", None, {day(-1): "soy"}, {}, temps).value(day(1))
 
 
-def test_geometry_crop_ratios_and_data():
+def test_geometry_ratios_and_data():
     canopy = SeriesModel(pts((0, 1.0), (10, 2.0)), [], "linear")
-    geo = Geometry(
-        {"canopy_height": _Bound(canopy, "hc")},
-        by_crop={"maize": {"displacement_ratio": 0.7, "roughness_ratio": 0.1}},
-    )
-    g = geo.at(day(5), "maize")
+    geo = Geometry({"canopy_height": _Bound(canopy, "hc")})
+    g = geo.at(day(5))
     assert g["canopy_height"] == pytest.approx(1.5)
-    assert g["displacement_height"] == pytest.approx(1.05)
-    assert g["roughness_length"] == pytest.approx(0.15)
+    assert g["displacement_height"] == pytest.approx(0.67 * 1.5)
     assert g["origins"]["canopy_height"] == "interpolated:linear"
-    assert geo.at(day(5), None)["displacement_height"] == pytest.approx(0.67 * 1.5)
-    measured = geo.at(day(5), None, BiometValues({"hc": 1.8}))
+    measured = geo.at(day(5), BiometValues({"hc": 1.8}))
     assert measured["canopy_height"] == 1.8
     assert measured["origins"]["canopy_height"] == "data"
-    invalid = geo.at(day(5), None, BiometValues({"hc": math.nan}))
+    invalid = geo.at(day(5), BiometValues({"hc": math.nan}))
     assert invalid["origins"]["canopy_height"] == "interpolated:linear"
 
 
 def test_geometry_without_point_or_default_is_an_error():
     canopy = SeriesModel(pts((0, 1.0)), [day(5)], "step")
     with pytest.raises(SeriesError, match="no point in the season"):
-        Geometry({"canopy_height": _Bound(canopy, None)}).at(day(6), None)
+        Geometry({"canopy_height": _Bound(canopy, None)}).at(day(6))
 
 
 # The prototype's canopy cases (plan 18, TST-8).
@@ -141,22 +136,22 @@ def test_geometry_without_point_or_default_is_an_error():
 
 def test_d_and_z0_follow_the_canopy_unless_given():
     canopy = SeriesModel(pts((0, 1.0)), [], "step")
-    g = Geometry({"canopy_height": _Bound(canopy, None)}).at(day(1), None)
+    g = Geometry({"canopy_height": _Bound(canopy, None)}).at(day(1))
     assert g["displacement_height"] == pytest.approx(0.67)
     assert g["roughness_length"] == pytest.approx(0.15)
     d = SeriesModel(pts((0, 0.5)), [], "step")
     given = Geometry(
         {"canopy_height": _Bound(canopy, None), "displacement_height": _Bound(d, None)}
     )
-    assert given.at(day(1), None)["displacement_height"] == 0.5
+    assert given.at(day(1))["displacement_height"] == 0.5
 
 
 def test_a_zero_canopy_gives_the_bare_ground_roughness():
     """d is zero, z0 is 1 mm: a zero roughness length leaves the footprint models
     without a value."""
     canopy = SeriesModel(pts((0, 0.0)), [], "step")
-    g = Geometry({"canopy_height": _Bound(canopy, None)}).at(day(1), None)
+    g = Geometry({"canopy_height": _Bound(canopy, None)}).at(day(1))
     assert g["displacement_height"] == 0.0 and g["roughness_length"] == 0.001
     z0 = SeriesModel(pts((0, 0.02)), [], "step")
     own = Geometry({"canopy_height": _Bound(canopy, None), "roughness_length": _Bound(z0, None)})
-    assert own.at(day(1), None)["roughness_length"] == 0.02
+    assert own.at(day(1))["roughness_length"] == 0.02

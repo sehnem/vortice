@@ -144,6 +144,17 @@ def _instruments(station: Station, path: Path) -> None:
                     f"equipment {e.id!r}: model {e.model!r} lacks {', '.join(lacks)}; "
                     f"declare an [[instrument_models]] entry with base = {e.model!r}"
                 )
+            # An integrated sonic (IRGASON) brings its analyzer head along: the head's
+            # optics are needed by every gas flux, so a station is complete only with them.
+            if e.kind.value == "sonic" and info.gas_head:
+                head = model_info(info.gas_head)
+                if lacks := missing_fields(head):
+                    raise ValueError(
+                        f"equipment {e.id!r}: the gas analyzer head {info.gas_head!r} of "
+                        f"model {e.model!r} lacks {', '.join(lacks)}; declare an "
+                        f"[[instrument_models]] entry with base = {info.gas_head!r}, then "
+                        f"another with base = {e.model!r} and gas_head set to it"
+                    )
     except (KeyError, ValueError) as err:
         raise ConfigError(f"{path}: {err}") from None
 

@@ -490,7 +490,7 @@ def resolve(
         if i.role is not Role.DIAGNOSTIC or i.model is None:
             continue
         info = model_info(i.model)
-        layout = "anemometer" if info.kind == "sonic" else info.diagnostics
+        layout = info.diagnostic_layout
         if layout is None:
             continue
         diagnostics[i.id] = layout

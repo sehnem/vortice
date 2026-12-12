@@ -351,7 +351,7 @@ def fit(
 def timeline(cfg: Config, start: datetime | None = None, end: datetime | None = None):
     """Per period, the settings resolved from the station without reading samples:
     system, deployment, station-state digest, sonic height, canopy height, d and z0
-    with their origins, north offset, declination, the season's crop and the logbook
+    with their origins, north offset, declination, the crops standing and the logbook
     entries over it (Flux Suite U16)."""
     from .engine import geometry
     from .engine.settings import NotDeployed
@@ -375,7 +375,7 @@ def timeline(cfg: Config, start: datetime | None = None, end: datetime | None = 
             except NotDeployed:
                 continue
             try:
-                g: dict[str, Any] = geo.at(t, st.crop)
+                g: dict[str, Any] = geo.at(t)
             except ValueError:
                 g = {}
             origins: dict[str, Any] = g.get("origins") or {}
@@ -395,7 +395,7 @@ def timeline(cfg: Config, start: datetime | None = None, end: datetime | None = 
                     "north_offset_deg": s.north_offset_deg,
                     "declination_deg": s.declination[0],
                     "declination_origin": s.declination[1],
-                    "crop": st.crop,
+                    "crop": "+".join(st.crops) or None,
                     "logbook": ";".join(f"{f.severity}:{f.reason}" for f in flags) or None,
                 }
             )

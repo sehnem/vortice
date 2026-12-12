@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import polars as pl
 import pytest
 
-from vortice.config.station import Stream
-from vortice.io.readers import CsvReader, GhgReader, ParquetReader, Toa5Reader
+from vortice.config.station import Stream, TimestampSpec
+from vortice.io.readers import CsvReader, GhgReader, ParquetReader, Toa5Reader, reader_for
+from vortice.io.stream import StreamSource
 
 TOA5 = """"TOA5","x","CR1000","1","os","prog","1","t"
 "TIMESTAMP","a","b"
@@ -377,3 +378,48 @@ def test_tob1_binaries_are_read(tmp_path: Path):
     ]
     assert df["a"].to_list() == [1.5, 3.25]
     assert df["b"][0] == 2.0 and df["b"][1] is None
+
+
+def test_parquet_span_is_read_again_when_the_file_changes(tmp_path):
+
+    p = tmp_path / "x.parquet"
+    stream = Stream(
+        id="s",
+        format="parquet",
+        files=[str(p)],
+        sampling="1 s",
+        timestamp=TimestampSpec(column="TIMESTAMP"),
+    )
+    first, later = datetime(2024, 1, 1), datetime(2024, 2, 1)
+    pl.DataFrame({"TIMESTAMP": [first]}).write_parquet(p)
+    assert reader_for(stream).span(p) == (first, first)
+    pl.DataFrame({"TIMESTAMP": [first, later]}).write_parquet(p)
+    assert reader_for(stream).span(p) == (first, later)
+
+
+@pytest.mark.parametrize("zone", ["UTC", "America/Sao_Paulo"])
+def test_a_block_of_a_long_parquet_file_matches_reading_it_whole(tmp_path, zone):
+
+    p = tmp_path / "x.parquet"
+    start = datetime(2024, 1, 1)
+    stamps = pl.datetime_range(start, start + timedelta(days=5), "1m", eager=True)
+    pl.DataFrame({"TIMESTAMP": stamps, "u": range(len(stamps))}).write_parquet(
+        p, row_group_size=500
+    )
+    stream = Stream(
+        id="s",
+        format="parquet",
+        files=[str(p)],
+        sampling="60 s",
+        timestamp=TimestampSpec(column="TIMESTAMP", timezone=zone),
+    )
+    source = StreamSource(stream, [p], timedelta(minutes=30), zone="UTC")
+    keys = [datetime(2024, 1, 3) + i * timedelta(minutes=30) for i in range(48)]
+    block = source.read_block(keys, ["u"])
+    whole = source.reader.read(p, ["u"])
+    for key in keys:
+        expected = whole.filter(
+            pl.col("TIMESTAMP").is_between(key, key + timedelta(minutes=30), closed="right")
+        )
+        assert block[key].equals(expected), key
+    assert source.reader.read_window(p, ["u"], keys[0], keys[-1]).height < whole.height

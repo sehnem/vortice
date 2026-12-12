@@ -38,14 +38,22 @@ def _ones(n: int, ids=(*SONIC, "co2", "h2o", "ch4")) -> dict:
 
 
 def test_a_sonic_word_masks_wind_and_temperature_only():
-    cols = {**_ones(3), "diag": np.array([0.0, 1.0, 0.0])}
+    cols = {**_ones(3), "diag": np.array([0.0, 4096.0, 0.0])}
     m = _masked(cols, "diag", "anemometer", SONIC, "csat3")
     assert m[:4].tolist() == [[False, True, False]] * 4
     assert not m[4:].any()  # the gases
 
 
+def test_a_csat3_word_is_flagged_by_bits_12_to_15_only():
+    # The low bits count records; they are not faults.
+    word = np.array([0.0, 7.0, 63.0, 4096.0, 4096.0 + 5, 32768.0, 61440.0])
+    cols = {**_ones(len(word)), "diag": word}
+    bad = _masked(cols, "diag", "anemometer", SONIC, "csat3")[0].tolist()
+    assert bad == [False, False, False, True, True, True, True]
+
+
 def test_a_missing_sonic_word_removes_nothing():
-    cols = {**_ones(3), "diag": np.array([np.nan, 1.0, np.nan])}
+    cols = {**_ones(3), "diag": np.array([np.nan, 4096.0, np.nan])}
     m = _masked(cols, "diag", "anemometer", SONIC, "csat3")
     assert m[0].tolist() == [False, True, False]
 
@@ -191,3 +199,66 @@ def test_the_decoded_agc_wins():
 )
 def test_a_user_agc_or_rssi_column_stands_in(means, models, want):
     assert _agc72(means, models) == want
+
+
+# The word reaches the stage the same way from every file format: a number per record.
+
+_WORD = [0, 5, 63, 4096 + 7, 61440, 4095]  # zero, counter values, flags with a counter, flags
+_CSAT3_BAD = [False, False, False, True, True, False]  # bits 12-15 only: 4095 has none
+_WORD_ALL_BAD = [False, True, True, True, True, True]  # any non-zero word, as a Gill or CSAT3B
+
+
+def _flags(df, model: str) -> list[bool]:
+    from vortice.stages.raw import diagnostic_bad
+
+    return diagnostic_bad(df["diag"].to_numpy(), "anemometer", model).tolist()
+
+
+def test_a_csat3_word_is_read_the_same_from_a_toa5_table(tmp_path):
+    from vortice.config.station import Stream
+    from vortice.io.readers import Toa5Reader
+
+    rows = "".join(f'"2025-01-01 00:00:00.{i + 1}",{w}\n' for i, w in enumerate(_WORD))
+    p = tmp_path / "t.dat"
+    p.write_text(
+        '"TOA5","x","CR1000","1","os","prog","1","t"\n"TIMESTAMP","diag"\n"TS",""\n"","Smp"\n'
+        + rows
+    )
+    df = Toa5Reader(Stream(id="hf", format="toa5", paths=[str(tmp_path)], sampling="10 Hz")).read(
+        p, ["diag"]
+    )
+    assert _flags(df, "csat3") == _CSAT3_BAD
+    assert _flags(df, "csat3b") == _WORD_ALL_BAD  # its flags are the low bits
+
+
+@pytest.mark.parametrize(("kind", "code"), [("ULONG", "I"), ("IEEE4", "f")])
+def test_a_csat3_word_is_read_the_same_from_a_tob1_binary(tmp_path, kind, code):
+    import struct
+    from datetime import datetime
+
+    pytest.importorskip("tob")
+    from vortice.config.station import Stream
+    from vortice.io.readers import reader_for
+
+    t0 = int((datetime(2025, 1, 1) - datetime(1990, 1, 1)).total_seconds())
+    head = "\n".join(
+        [
+            '"TOB1","ST","CR1000X","123","OS","PROG","SIG","ts_data"',
+            '"SECONDS","NANOSECONDS","RECORD","diag"',
+            '"Seconds","Nanoseconds","",""',
+            '"","","","Smp"',
+            f'"ULONG","ULONG","ULONG","{kind}"',
+            "",
+        ]
+    ).encode()
+    body = b"".join(
+        struct.pack(f"<III{code}", t0, (i + 1) * 100_000_000, i, w if code == "I" else float(w))
+        for i, w in enumerate(_WORD)
+    )
+    p = tmp_path / "x.dat"
+    p.write_bytes(head + body)
+    s = Stream(id="hf", format="tob", paths=[str(tmp_path)], sampling="10 Hz")
+    df = reader_for(s).read(p, ["diag"])
+    assert df["diag"].dtype.is_float()
+    assert _flags(df, "csat3") == _CSAT3_BAD
+    assert _flags(df, "hs_50")[1:] == _WORD_ALL_BAD[1:]

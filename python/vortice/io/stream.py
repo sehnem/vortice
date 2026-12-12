@@ -128,7 +128,7 @@ class StreamSource:
         files = self._overlapping(start, end)
         if not files:
             return {k: pl.DataFrame() for k in keys}
-        frames = [self.reader.read(s.path, columns) for s in files]
+        frames = [self.reader.read_window(s.path, columns, start, end) for s in files]
         closed = "right" if self.end_stamped else "left"
         df = pl.concat(frames, how="diagonal_relaxed").filter(
             pl.col(self.ts).is_between(start, end, closed=closed)
@@ -160,6 +160,11 @@ class _Clocked:
         z = self.clock.correct(pl.Series(list(span), dtype=pl.Datetime("us")))
         return z[0], z[1]
 
+    def read_window(
+        self, path: Path, columns: list[str], start: datetime, end: datetime
+    ) -> pl.DataFrame:
+        return self.read(path, columns)  # a correction may move records far
+
     def read(self, path: Path, columns: list[str]) -> pl.DataFrame:
         df = self.inner.read(path, columns)
         return df.with_columns(self.clock.correct(df[self.ts]).alias(self.ts))
@@ -179,8 +184,19 @@ class _Zoned:
         z = to_zone(pl.Series(list(span), dtype=pl.Datetime("us")), self.source, self.target)
         return z[0], z[1]
 
+    def read_window(
+        self, path: Path, columns: list[str], start: datetime, end: datetime
+    ) -> pl.DataFrame:
+        if polars_zone(self.source) == polars_zone(self.target):
+            return self.inner.read_window(path, columns, start, end)
+        # Two days cover any difference between zones, daylight saving included.
+        margin = timedelta(days=2)
+        return self._converted(self.inner.read_window(path, columns, start - margin, end + margin))
+
     def read(self, path: Path, columns: list[str]) -> pl.DataFrame:
-        df = self.inner.read(path, columns)
+        return self._converted(self.inner.read(path, columns))
+
+    def _converted(self, df: pl.DataFrame) -> pl.DataFrame:
         if polars_zone(self.source) == polars_zone(self.target):
             return df
         return df.with_columns(to_zone(df[self.ts], self.source, self.target).alias(self.ts))

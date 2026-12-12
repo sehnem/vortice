@@ -5,7 +5,6 @@ level-0 fluxes (plans 09, 11)."""
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -252,11 +251,6 @@ def _integral_scale(
         if np.isnan(its[j]) or its[j] > 2.0 * max_lag_s:
             its[j] = bill
     return its
-
-
-@dataclass(frozen=True)
-class FluxLevel:
-    values: dict[str, float]
 
 
 def fluctuation_stats(state: PeriodState) -> PeriodState:

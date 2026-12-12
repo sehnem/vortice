@@ -9,15 +9,19 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import pairwise
 
 from ..config.loader import Config
 from ..config.station import SEASON_BOUNDARIES, Event
 from ..data.roles import Role
+from .canopy import Canopy
 from .series import read_points
 from .state import StationError, Timeline, replay
 
+# A real instrument is rarely bad for more than a few records in ten: a diagnostic column
+# flagging this share of a day is not that instrument's status word.
+_DIAGNOSTIC_REJECTS_MOST = 0.9
 _EC_ROLES = frozenset({Role.WIND_U, Role.WIND_V, Role.WIND_W, Role.SONIC_TEMPERATURE, Role.GAS})
 
 
@@ -143,45 +147,130 @@ def season_without_point(config: Config, tl: Timeline) -> Iterator[Finding]:
 
 
 def crop_settings(config: Config, tl: Timeline) -> Iterator[Finding]:
-    """A sown crop the processing has no ratios or base temperature for, when it
+    """A planted crop the processing has no ratios or base temperature for, when it
     gives them for others."""
     proc = config.processing.processing
     by_crop = proc.roughness.by_crop
-    for e in config.station.log:
-        if e.event is not Event.SOWING or not e.crop:
+    seen: set[str] = set()
+    for p in config.station.plantings:
+        if p.crop in seen:
             continue
-        if by_crop and e.crop not in by_crop:
+        seen.add(p.crop)
+        if by_crop and p.crop not in by_crop:
             yield Finding(
                 "unknown_crop",
                 "warning",
-                e.time,
-                f"crop {e.crop!r} has no roughness.by_crop ratios; the general ones apply",
+                p.start,
+                f"crop {p.crop!r} has no roughness.by_crop ratios; the general ones apply",
             )
         for sid, m in proc.series.items():
-            if m.method == "thermal_time" and e.crop not in m.base_temperature_c:
+            if m.method == "thermal_time" and p.crop not in m.base_temperature_c:
                 yield Finding(
                     "unknown_crop",
                     "error",
-                    e.time,
-                    f"crop {e.crop!r} has no base temperature in series.{sid}",
+                    p.start,
+                    f"crop {p.crop!r} has no base temperature in series.{sid}",
                 )
 
 
-def sowing_without_boundary(config: Config, tl: Timeline) -> Iterator[Finding]:
-    """Two sowings with no harvest, cutting or other boundary between them."""
-    last: datetime | None = None
-    for e in sorted(config.station.log, key=lambda e: e.time):
-        if e.event is Event.SOWING:
-            if last is not None:
+def _canopy_measured(config: Config) -> bool:
+    """A variable measures the canopy height."""
+    return any(s.quantity == "canopy_height" and s.variable for s in config.station.series)
+
+
+def crop_without_height(config: Config, tl: Timeline) -> Iterator[Finding]:
+    """A planting, or what grows again after it is cut, with no height to give."""
+    series = config.processing.processing.series
+    names = [s.id for s in config.station.series if s.quantity == "canopy_height"]
+    choice = next((series[a] for a in [*names, "canopy_height", "canopy"] if a in series), None)
+    if (choice is not None and choice.default is not None) or _canopy_measured(config):
+        return
+    canopy = Canopy(config.station.plantings, config.station.log)
+    for p in config.station.plantings:
+        if not p.heights:
+            yield Finding(
+                "crop_without_height",
+                "error",
+                p.start,
+                f"planting {p.id!r} has no canopy height (add one, or a processing default)",
+            )
+            continue
+        cuts = [t for t, e in canopy.cuts(p) if e is not Event.BURNING]
+        times = [h.time for h in p.heights]
+        for t in cuts:
+            later = [c for c, _ in canopy.cuts(p) if c > t]
+            until = min(later, default=p.end)
+            if not any(t <= x and (until is None or x <= until) for x in times):
                 yield Finding(
-                    "sowing_without_boundary",
-                    "warning",
-                    e.time,
-                    f"sowing with no season boundary since the sowing of {last:%Y-%m-%d}",
+                    "crop_without_height",
+                    "error",
+                    t,
+                    f"planting {p.id!r} has no canopy height after this cut: add the "
+                    "height left, then how it grows again",
                 )
-            last = e.time
-        elif e.event in SEASON_BOUNDARIES:
-            last = None
+
+
+def long_crop_overlap(config: Config, tl: Timeline) -> Iterator[Finding]:
+    """Two annual crops on the field together for longer than a relay sowing takes."""
+    annual = sorted(
+        (p for p in config.station.plantings if not p.permanent),
+        key=lambda p: p.start or datetime.min,
+    )
+    for first, second in pairwise(annual):
+        if first.start is None or second.start is None:
+            continue
+        if first.end is None:
+            if second.start - first.start > timedelta(days=200):
+                yield Finding(
+                    "long_crop_overlap",
+                    "warning",
+                    second.start,
+                    f"planting {first.id!r} has no harvest date and {second.id!r} was "
+                    "planted over 200 days after it: add the harvest, or mark it permanent",
+                )
+        else:
+            days = (min(first.end, second.end or first.end) - second.start).days
+            if days > 90:
+                yield Finding(
+                    "long_crop_overlap",
+                    "warning",
+                    second.start,
+                    f"{first.id!r} and {second.id!r} share the field for {days} days; "
+                    "check their dates",
+                )
+
+
+def canopy_near_sensor(config: Config, tl: Timeline) -> Iterator[Finding]:
+    """A canopy so tall that the sonic sits inside the roughness sublayer (below 1.5
+    canopy heights; Raupach & Thom 1981), where flux and footprint models weaken."""
+    points: list[tuple[datetime, float, str]] = [
+        (h.time, h.height_m, f"planting {p.id!r}")
+        for p in config.station.plantings
+        for h in p.heights
+    ]
+    for ser in config.station.series:
+        if ser.quantity == "canopy_height" and ser.file:
+            pts = read_points(config.resolve(ser.file))
+            points += [
+                (t, v, f"series {ser.id!r}") for t, v in zip(pts.times, pts.values, strict=True)
+            ]
+    seen: set[str] = set()
+    for t, height, what in sorted(points, key=lambda x: x[0]):
+        state = tl.at(max(t, tl.times[0]))
+        sonics = [
+            p.height_m
+            for p in state.positions.values()
+            if p.height_m and state.is_sonic_position(p.name)
+        ]
+        if what not in seen and sonics and min(sonics) < 1.5 * height:
+            seen.add(what)
+            yield Finding(
+                "canopy_near_sensor",
+                "warning",
+                t,
+                f"{what}: a {height:g} m canopy is close to the sonic at {min(sonics):g} m "
+                "(less than 1.5 canopy heights): check that the sensor was not raised",
+            )
 
 
 def obstacle_redeclared(config: Config, tl: Timeline) -> Iterator[Finding]:
@@ -203,14 +292,14 @@ def obstacle_redeclared(config: Config, tl: Timeline) -> Iterator[Finding]:
             present.add(oid)
 
 
-def missing_columns(config: Config, tl: Timeline) -> Iterator[Finding]:
-    """A variable's column absent from the files of its deployment (the first and the
-    last file overlapping each deployment are read)."""
-    from datetime import timedelta
-
+def data_columns(config: Config, tl: Timeline) -> Iterator[Finding]:
+    """A variable's column absent from the files of its deployment, and a diagnostic
+    word that rejects every record (the first and the last file overlapping each
+    deployment are read)."""
     from ..io.stream import StreamSource, discover
 
     sources: dict[str, StreamSource] = {}
+    rejected: set[str] = set()
     bounds = [*tl.times[1:], None]
     for (t, st), end in zip(zip(tl.times, tl.states, strict=True), bounds, strict=True):
         need: dict[str, set[str]] = {}
@@ -231,7 +320,10 @@ def missing_columns(config: Config, tl: Timeline) -> Iterator[Finding]:
             src = sources[sid]
             files = [s for s in src.spans if s.last >= t and (end is None or s.first < end)]
             for span in {f.path: f for f in (files[:1] + files[-1:])}.values():
-                have = set(src.reader.read(span.path, sorted(cols)).columns)
+                # Only the column names matter: ask for the first record alone.
+                have = set(
+                    src.reader.read_window(span.path, sorted(cols), span.first, span.first).columns
+                )
                 for c in sorted(cols - have):
                     yield Finding(
                         "missing_column",
@@ -239,6 +331,77 @@ def missing_columns(config: Config, tl: Timeline) -> Iterator[Finding]:
                         t,
                         f"stream {sid!r}: column {c!r} is not in {span.path.name}",
                     )
+        yield from _rejecting_diagnostics(st, t, sources, rejected)
+
+
+def _rejecting_diagnostics(st, t: datetime, sources: dict, rejected: set[str]):
+    """A diagnostic word that marks nearly every sampled record of its instrument as bad
+    (counters and other columns that are not a status word do): processing would discard
+    almost all of them and still finish, so the instrument model or the diagnostic column
+    is not the right one."""
+    from ..instruments import model_info
+    from ..stages.raw import diagnostic_bad
+
+    for ident, v in st.variables.items():
+        if v.role != Role.DIAGNOSTIC or ident in rejected or v.stream not in sources:
+            continue
+        unit = st.unit_at(v.position) if v.position else None
+        if unit is None or unit.model is None or v.column is None:
+            continue
+        info = model_info(unit.model)
+        layout = info.diagnostic_layout
+        src = sources[v.stream]
+        spans = [s for s in src.spans if s.last >= t]
+        if layout is None or not spans:
+            continue
+        start = max(spans[0].first, t)
+        frame = src.reader.read_window(spans[0].path, [v.column], start, start + timedelta(days=1))
+        if v.column not in frame.columns:
+            continue
+        word = frame[v.column].drop_nulls().drop_nans()
+        if not word.len():
+            continue
+        share = float(diagnostic_bad(word.to_numpy(), layout, unit.model).mean())
+        if share < _DIAGNOSTIC_REJECTS_MOST:
+            continue
+        rejected.add(ident)
+        yield Finding(
+            "diagnostic_rejects_most",
+            "warning",
+            t,
+            f"diagnostic column {v.column!r} (for example {word[0]:g}) marks {share:.0%} of "
+            f"the sampled records of {unit.id!r} ({unit.model}) as bad, so almost all its "
+            "readings would be discarded: check the instrument model and that this column "
+            "is its status word (a counter is not)",
+        )
+
+
+def diagnostic_unmapped(config: Config, tl: Timeline) -> Iterator[Finding]:
+    """An instrument whose diagnostic word is applied (a sonic, a closed-path or methane
+    analyzer) with measurements mapped but no diagnostic column: its records that the
+    instrument marked as bad would stay in the fluxes."""
+    from ..instruments import model_info
+
+    seen: set[str] = set()
+    for t, st in zip(tl.times, tl.states, strict=True):
+        mapped = {v.position for v in st.variables.values() if v.role == Role.DIAGNOSTIC}
+        measured = {v.position for v in st.variables.values() if v.role in _EC_ROLES}
+        for name in sorted(p for p in measured - mapped - seen if p):
+            unit = st.unit_at(name)
+            if (
+                unit is None
+                or unit.model is None
+                or model_info(unit.model).diagnostic_layout is None
+            ):
+                continue
+            seen.add(name)
+            yield Finding(
+                "diagnostic_unmapped",
+                "warning",
+                t,
+                f"{unit.id!r} ({unit.model}) has no diagnostic column mapped, so the "
+                "records it marks as bad are not removed",
+            )
 
 
 def integrated_separation(config: Config, tl: Timeline) -> Iterator[Finding]:
@@ -271,9 +434,12 @@ RULES: tuple[Rule, ...] = (
     open_flag,
     season_without_point,
     crop_settings,
-    sowing_without_boundary,
+    crop_without_height,
+    long_crop_overlap,
+    canopy_near_sensor,
     obstacle_redeclared,
     integrated_separation,
+    diagnostic_unmapped,
 )
 
 
@@ -284,6 +450,6 @@ def check(config: Config, *, data: bool = True) -> list[Finding]:
     except StationError as e:
         return [Finding("replay", "error", None, str(e))]
     out: list[Finding] = []
-    for rule in (*RULES, missing_columns) if data else RULES:
+    for rule in (*RULES, data_columns) if data else RULES:
         out += rule(config, tl)
     return sorted(out, key=lambda f: (f.at or datetime.min, f.rule))

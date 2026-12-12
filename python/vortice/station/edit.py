@@ -82,6 +82,8 @@ class StationFile:
         by_time: dict[datetime, list[Entry]] = {}
         for e in self.station.log:
             by_time.setdefault(e.time, []).append(e)
+        for t, _, _ in self.station.crop_events():
+            by_time.setdefault(t, [])
         states = dict(zip(tl.times, tl.states, strict=True))
         out, prev = [], None
         for t in sorted(by_time):

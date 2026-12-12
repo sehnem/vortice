@@ -54,7 +54,7 @@ def snapshot(state: StationState) -> dict[str, Any]:
     out = {p: _plain(getattr(state, p)) for p in _PARTS}
     out["deployment"] = state.deployment
     out["season_start"] = state.season_start
-    out["crop"] = state.crop
+    out["crops"] = state.crops
     return out
 
 
@@ -79,16 +79,20 @@ def history(station: Station) -> Iterator[str]:
     by_time: dict[datetime, list] = {}
     for e in station.log:
         by_time.setdefault(e.time, []).append(e)
+    cropping: dict[datetime, list[str]] = {}
+    for t, what, p in station.crop_events():
+        cropping.setdefault(t, []).append(f"{what} {p.crop} ({p.id})")
     states = dict(zip(tl.times, tl.states, strict=True))
     prev: StationState | None = None
-    for t in sorted(by_time):
+    for t in sorted(by_time.keys() | cropping.keys()):
         yield f"{t:%Y-%m-%d %H:%M}"
-        for e in by_time[t]:
+        for line in cropping.get(t, []):
+            yield f"  {line}"
+        for e in by_time.get(t, []):
             what = ", ".join(
                 x
                 for x in (
                     e.event.value if e.event else None,
-                    f"crop {e.crop}" if e.crop else None,
                     f"until {e.until:%Y-%m-%d %H:%M}" if e.from_ is not None and e.until else None,
                     f"flag {e.flag.severity}: {e.flag.reason}" if e.flag else None,
                     e.note,

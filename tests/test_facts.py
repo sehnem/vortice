@@ -99,6 +99,47 @@ def test_toa5_header(tmp_path: Path):
     assert sniff(p) == "toa5" and f["logger.serial"] == "1234" and f["column.Ux.unit_in"] == "m/s"
 
 
+def test_inspect_parquet_reads_only_the_timestamps(tmp_path: Path, monkeypatch):
+    import polars as pl
+
+    p = tmp_path / "x.parquet"
+    pl.DataFrame(
+        {
+            "u": [1.0, 2.0, 3.0, 4.0],
+            "TIMESTAMP": [datetime(2024, 1, 1, 0, 0, s) for s in (3, 1, 2, 2)],
+            "w": [0.1, 0.2, 0.3, 0.4],
+        }
+    ).write_parquet(p)
+    full = inspect(p, vortice.read_file(p))
+    read = pl.read_parquet
+    asked: list[list[str]] = []
+
+    def spy(source, **kw):
+        asked.append(kw.get("columns"))
+        return read(source, **kw)
+
+    monkeypatch.setattr(pl, "read_parquet", spy)
+    assert inspect(p) == full
+    assert asked == [["TIMESTAMP"]]
+    assert full.columns == ("u", "w") and full.records == 4 and full.step_s == 1.0
+
+
+def test_parquet_units_listed_beside_the_columns(tmp_path: Path):
+    import polars as pl
+
+    p = tmp_path / "x.parquet"
+    pl.DataFrame({"TIMESTAMP": [datetime(2024, 1, 1)], "CO2": [686.0]}).write_parquet(
+        p, metadata={"source_columns": "CO2,Diag", "source_units": "mg/m^3,unitless"}
+    )
+    units = {f.key: f.value for f in read_facts(p) if f.key.startswith("column.")}
+    assert units == {"column.CO2.unit_in": "mg/m^3"}
+    p2 = tmp_path / "y.parquet"
+    pl.DataFrame({"TIMESTAMP": [datetime(2024, 1, 1)]}).write_parquet(
+        p2, metadata={"source_columns": "a,b", "source_units": "m/s"}
+    )
+    assert not [f for f in read_facts(p2) if f.key.startswith("column.")]
+
+
 def test_read_file_returns_the_records_as_vortice_reads_them(tmp_path: Path):
     p = tmp_path / "x.dat"
     p.write_text(

@@ -33,7 +33,14 @@ class PlanarFit(Model):
 
 
 class Rotation(Model):
-    method: Literal["double", "triple", "planar_fit", "planar_fit_no_bias", "none"] = "double"
+    method: Literal["double", "triple", "planar_fit", "planar_fit_no_bias", "none"] = Field(
+        "double",
+        description="How the wind axes are aligned with the mean flow so that the mean "
+        "vertical wind is zero: double (two rotations per period), triple (a third one "
+        "removes the cross-stream stress), planar fit (one tilt plane fitted to many "
+        "periods, see its settings), planar fit without bias (the same, without "
+        "fitting an offset of the vertical wind), or none.",
+    )
     planar_fit: PlanarFit = Field(default_factory=PlanarFit)
 
 
@@ -42,8 +49,18 @@ class Detrending(Model):
     the averaging period: the whole period) and the time constant of the running
     mean and the exponential average (required for those)."""
 
-    method: Literal["block_average", "linear", "running_mean", "exponential"] = "block_average"
-    time_constant_s: float | None = Field(None, gt=0.0)
+    method: Literal["block_average", "linear", "running_mean", "exponential"] = Field(
+        "block_average",
+        description="How slow trends are removed from the fast data before the "
+        "covariances: block average (the mean of the period), a straight line, a "
+        "running mean or an exponential average (both need a time constant).",
+    )
+    time_constant_s: float | None = Field(
+        None,
+        gt=0.0,
+        description="Seconds. Linear: the window of the fit (unset: the whole period); "
+        "running mean and exponential: the time constant.",
+    )
 
     @model_validator(mode="after")
     def _time_constant(self) -> Detrending:
@@ -92,8 +109,18 @@ class TimeLag(Model):
     """`fallback`: the lag used when the covariance maximum lands on an edge of its
     window, the nominal lag or the edge itself (`none`)."""
 
-    method: Literal["none", "nominal", "covariance_max", "optimization"] = "covariance_max"
-    fallback: Literal["nominal", "none"] = "nominal"
+    method: Literal["none", "nominal", "covariance_max", "optimization"] = Field(
+        "covariance_max",
+        description="How the delay between the sonic and a gas analyzer is found: none, "
+        "nominal (a fixed lag), covariance maximum (searched around the nominal lag in "
+        "every period) or optimization (lags learned from a stretch of data, by "
+        "humidity class).",
+    )
+    fallback: Literal["nominal", "none"] = Field(
+        "nominal",
+        description="The lag used when the covariance maximum lands on an edge of its "
+        "search window: the nominal lag, or the edge itself (none).",
+    )
     reference_variable: str | None = Field(
         None, description="Variable the scalars are lagged against; the vertical wind if absent."
     )
@@ -105,18 +132,41 @@ class TimeLag(Model):
 
 
 class Drift(Model):
-    method: Literal["none", "linear", "signal_strength"] = "none"
+    method: Literal["none", "linear", "signal_strength"] = Field(
+        "none",
+        description="Correction of the drift of each analyzer's CO2 and H2O between "
+        "calibrations: none, linear in time, or by the analyzer's signal strength.",
+    )
 
 
 class RandomUncertainty(Model):
-    method: Literal["none", "finkelstein_sims_01", "mann_lenschow_94", "mahrt_98"] = "none"
-    integral_time_scale: Literal["cross_e", "cross_0", "full_integral"] = "cross_e"
-    max_lag_s: float = Field(10.0, gt=0.0)
+    method: Literal["none", "finkelstein_sims_01", "mann_lenschow_94", "mahrt_98"] = Field(
+        "none",
+        description="Estimate of the random error of each flux: none, or the method "
+        "of Finkelstein & Sims (2001), Mann & Lenschow (1994) or Mahrt (1998).",
+    )
+    integral_time_scale: Literal["cross_e", "cross_0", "full_integral"] = Field(
+        "cross_e",
+        description="How the integral time scale is taken from the autocovariance: where "
+        "it falls to 1/e, at its first zero crossing, or as the full integral.",
+    )
+    max_lag_s: float = Field(
+        10.0, gt=0.0, description="Seconds. The longest lag used to find the integral time scale."
+    )
 
 
 class Footprint(Model):
-    model: Literal["none", "kljun_04", "kormann_meixner_01", "hsieh_00", "kljun_15"] = "none"
-    strict: bool = False
+    model: Literal["none", "kljun_04", "kormann_meixner_01", "hsieh_00", "kljun_15"] = Field(
+        "none",
+        description="Model of the flux footprint, the area the flux comes from: none, "
+        "Kljun et al. (2004), Kormann & Meixner (2001), Hsieh et al. (2000) or "
+        "Kljun et al. (2015).",
+    )
+    strict: bool = Field(
+        False,
+        description="kljun_04: give no footprint outside the model's validity range "
+        "instead of falling back to Kormann & Meixner (2001).",
+    )
     boundary_layer_height_m: float | None = Field(
         None,
         gt=0.0,
@@ -138,33 +188,64 @@ def _pressure_sources() -> list[PressureSource]:
 
 
 class Ambient(Model):
-    temperature: list[TemperatureSource] = Field(default_factory=_temperature_sources)
-    pressure: list[PressureSource] = Field(default_factory=_pressure_sources)
+    temperature: list[TemperatureSource] = Field(
+        default_factory=_temperature_sources,
+        description="Where the ambient air temperature comes from, tried in this order: "
+        "the first source with a valid value for the period is used.",
+    )
+    pressure: list[PressureSource] = Field(
+        default_factory=_pressure_sources,
+        description="Where the ambient air pressure comes from, tried in this order: "
+        "the first source with a valid value for the period is used. altitude estimates "
+        "it from the altitude of the site.",
+    )
 
 
 class SeriesMethod(Model):
-    method: Literal["step", "linear", "pchip", "logistic", "thermal_time"] = "step"
+    method: Literal["step", "linear", "pchip", "logistic", "thermal_time"] | None = Field(
+        None,
+        description="How the time between points is filled. Unset: linear for the "
+        "heights of plantings, step for station series.",
+    )
     default: float | None = None
     base_temperature_c: dict[str, float] = Field(default_factory=dict)
 
 
 class Roughness(Model):
-    displacement_ratio: float = Field(0.67, ge=0.0)
+    displacement_ratio: float = Field(
+        0.67, ge=0.0, description="The displacement height d over the canopy height."
+    )
     roughness_ratio: float = Field(
         0.15,
         ge=0.0,
-        description="z0 over the canopy height; a zero canopy height gives z0 = 0.001 m.",
+        description="z0 over the canopy height; never below 0.001 m (bare soil).",
     )
-    by_crop: dict[str, dict[str, float]] = Field(default_factory=dict)
+    by_crop: dict[str, dict[str, float]] = Field(
+        default_factory=dict,
+        description="Per crop, ratios that replace the two above.",
+    )
 
 
 class Clock(Model):
-    apply: bool = True
+    apply: bool = Field(
+        True,
+        description="Correct the timestamps of each stream with the clock observations "
+        "of the station log. Off: timestamps are used as recorded.",
+    )
 
 
 class Logbook(Model):
-    invalid: Literal["remove", "flag", "ignore"] = "remove"
-    suspect: Literal["flag", "ignore"] = "flag"
+    invalid: Literal["remove", "flag", "ignore"] = Field(
+        "remove",
+        description="What a station-log interval marked invalid does: remove (the "
+        "flagged variables are removed for the period), flag (they stay, and the quality "
+        "flag of every flux they feed is raised to the worst class) or ignore.",
+    )
+    suspect: Literal["flag", "ignore"] = Field(
+        "flag",
+        description="What an interval marked suspect does: flag (the quality flags of "
+        "the fluxes concerned are raised to at least 1) or ignore.",
+    )
 
 
 class Storage(Model):
@@ -206,9 +287,22 @@ class Sonic(Model):
 
 
 class ProcessingSection(Model):
-    numerics: Literal["sequential", "compensated"] = "sequential"
-    averaging: str = "30 min"
-    max_missing_pct: float = Field(10.0, ge=0.0, le=100.0)
+    numerics: Literal["sequential", "compensated"] = Field(
+        "sequential",
+        description="Arithmetic of the statistics: sequential (plain sums, the "
+        "reference result) or compensated (blocked sums and two-pass moments; results "
+        "differ only at rounding level, around 1e-12 relative).",
+    )
+    averaging: str = Field(
+        "30 min", description="Length of each flux averaging period, for example 30 min."
+    )
+    max_missing_pct: float = Field(
+        10.0,
+        ge=0.0,
+        le=100.0,
+        description="Largest share of a variable's samples that may be missing in a "
+        "period: a variable with more is removed for that period.",
+    )
     missing_samples: Literal["period", "records"] = Field(
         "period",
         description="How a variable's missing share is counted: against every sample "
@@ -216,7 +310,11 @@ class ProcessingSection(Model):
         "among the records present (records, the reference implementation's way).",
     )
     sonic: Sonic = Field(default_factory=Sonic)
-    boundary_periods: Literal["skip", "split"] = "skip"
+    boundary_periods: Literal["skip", "split"] = Field(
+        "skip",
+        description="A period that a change of deployment (sensor swap, move) falls "
+        "inside: skip it, or split it into one period per part.",
+    )
     duplicates: Literal["fail", "first", "last"] = Field(
         "first",
         description="Records sharing a sample slot (duplicated or off-grid timestamps): "
@@ -225,12 +323,21 @@ class ProcessingSection(Model):
     rotation: Rotation = Field(default_factory=Rotation)
     detrending: Detrending = Field(default_factory=Detrending)
     timelag: TimeLag = Field(default_factory=TimeLag)
-    wpl: Literal["none", "point_by_point"] = "none"
+    wpl: Literal["none", "point_by_point"] = Field(
+        "none",
+        description="Density correction of the gas fluxes for fluctuations of air "
+        "density (Webb, Pearman & Leuning): point by point applies the treatment "
+        "that suits an open- or closed-path analyzer; none leaves the fluxes as measured.",
+    )
     drift: Drift = Field(default_factory=Drift)
     random_uncertainty: RandomUncertainty = Field(default_factory=RandomUncertainty)
     footprint: Footprint = Field(default_factory=Footprint)
     ambient: Ambient = Field(default_factory=Ambient)
-    series: dict[str, SeriesMethod] = Field(default_factory=dict)
+    series: dict[str, SeriesMethod] = Field(
+        default_factory=dict,
+        description="Per station series (the canopy height, leaf area index, ...): how "
+        "the time between its points is filled.",
+    )
     roughness: Roughness = Field(default_factory=Roughness)
     clock: Clock = Field(default_factory=Clock)
     logbook: Logbook = Field(default_factory=Logbook)
@@ -410,8 +517,11 @@ class DetectionLimit(Model):
 
 
 class Qc(Model):
-    scheme: Literal["mauder_foken_04", "foken_03", "goeckede_06", "vitale_20", "none"] = (
-        "mauder_foken_04"
+    scheme: Literal["mauder_foken_04", "foken_03", "goeckede_06", "vitale_20", "none"] = Field(
+        "mauder_foken_04",
+        description="How the individual tests are combined into one quality flag per "
+        "flux: the scheme of Mauder & Foken (2004), Foken (2003), Göckede et al. (2006) "
+        "or Vitale et al. (2020), or none.",
     )
     tests: QcTests = Field(default_factory=QcTests)
     detection_limit: DetectionLimit = Field(default_factory=DetectionLimit)
@@ -504,8 +614,18 @@ class Ogive(Model):
 class Spectral(Model):
     high_frequency: Literal[
         "none", "moncrieff_97", "massman_00", "horst_97", "ibrom_07", "fratini_12"
-    ] = "moncrieff_97"
-    low_frequency: Literal["analytic", "none"] = "analytic"
+    ] = Field(
+        "moncrieff_97",
+        description="Correction of the flux lost at high frequencies (sensor response, "
+        "path averaging, tube attenuation): none, or the method of Moncrieff et al. "
+        "(1997), Massman (2000), Horst (1997), Ibrom et al. (2007) or Fratini et al. "
+        "(2012). The last three estimate the cut-off frequencies from your own spectra.",
+    )
+    low_frequency: Literal["analytic", "none"] = Field(
+        "analytic",
+        description="Correction of the flux lost at low frequencies by detrending: "
+        "analytic, or none.",
+    )
     correct_ghg_block_average: bool = Field(
         False, description="Closed path: the LI-7550's block averaging of its analog outputs."
     )
@@ -517,8 +637,17 @@ class Spectral(Model):
 
 
 class Biomet(Model):
-    min_coverage_pct: float | None = Field(None, ge=0.0, le=100.0)
-    sources: dict[str, list[str]] = Field(default_factory=dict)
+    min_coverage_pct: float | None = Field(
+        None,
+        ge=0.0,
+        le=100.0,
+        description="Smallest share of a period a low-frequency measurement must cover "
+        "to be reported for it.",
+    )
+    sources: dict[str, list[str]] = Field(
+        default_factory=dict,
+        description="Per measurement, the variables it is taken from, in order of preference.",
+    )
 
 
 class SystemChoice(Model):
@@ -531,8 +660,12 @@ class SystemChoice(Model):
 
 
 class Periods(Model):
-    start: datetime | None = None
-    end: datetime | None = None
+    start: datetime | None = Field(
+        None, description="First period to process, in the site's recorded clock; unset: the first."
+    )
+    end: datetime | None = Field(
+        None, description="Last period to process, in the site's recorded clock; unset: the last."
+    )
 
 
 type OutputFormat = Literal["parquet", "csv"]
@@ -558,9 +691,16 @@ class Output(Model):
     normalized spectra (f·S/σ²) of the wind, the sonic temperature and the gases, and
     their cospectra with w (f·Co/cov), in 50 logarithmic frequency bins."""
 
-    path: str = "out"
-    formats: list[OutputFormat] = Field(default_factory=_parquet_only)
-    tables: list[OptionalTable] = Field(default_factory=_default_tables)
+    path: str = Field(
+        "out", description="Folder the output tables are written to, relative to this file."
+    )
+    formats: list[OutputFormat] = Field(
+        default_factory=_parquet_only, description="File formats of every output table."
+    )
+    tables: list[OptionalTable] = Field(
+        default_factory=_default_tables,
+        description="Tables written besides the fluxes and the periods.",
+    )
     missing: str = Field("", description="CSV: how a missing value is written.")
 
 
@@ -568,7 +708,11 @@ class Processing(Model):
     schema_version: Literal[1] = 1
     kind: Literal["processing"] = "processing"
     station: str = Field(description="Path of the station file, relative to this file.")
-    systems: dict[str, SystemChoice] = Field(default_factory=dict)
+    systems: dict[str, SystemChoice] = Field(
+        default_factory=dict,
+        description="Per EC system, the variables chosen for the fluxes when the "
+        "station has several candidates.",
+    )
     periods: Periods = Field(default_factory=Periods)
     processing: ProcessingSection = Field(default_factory=ProcessingSection)
     qc: Qc = Field(default_factory=Qc)

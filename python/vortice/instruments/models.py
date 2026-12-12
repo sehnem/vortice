@@ -32,7 +32,14 @@ class InstrumentModelInfo:
     krypton_lyman: bool = False
     note: str | None = None
     diagnostic_ok_codes: tuple[int, ...] = ()
+    diagnostic_flag_mask: int | None = None  # the bits of a sonic's word that are flags
     gas_head: str | None = None  # an integrated sonic's analyzer head model (S5)
+
+    @property
+    def diagnostic_layout(self) -> str | None:
+        """How this model's diagnostic word is read: a sonic's is an anemometer's, an
+        analyzer's is its own layout (none for models whose word is not applied)."""
+        return "anemometer" if self.kind == "sonic" else self.diagnostics
 
     @property
     def tau(self) -> float:

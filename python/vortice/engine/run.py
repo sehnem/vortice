@@ -251,7 +251,7 @@ def _geometry(
         if station.is_sonic_position(p.name) and p.system == settings.system
     )
     try:
-        g = geo.at(t, station.crop, bio)
+        g = geo.at(t, bio)
     except ValueError as e:  # SeriesError, or a series method that cannot apply
         return {"geometry_error": str(e), "heights": (float(sonic.height_m or 0.0), math.nan)}
     return {**g, "heights": (float(sonic.height_m or 0.0), g["displacement_height"])}

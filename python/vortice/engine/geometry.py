@@ -2,11 +2,12 @@
 """The period's canopy geometry from the station series (plan 04, STN-5): canopy
 height, displacement height d, roughness length z0 and LAI, each with its origin.
 
-Seasons start at the log's season boundaries; the crop of a season is the one sown at
-its start. d and z0 have their own series when the station gives them, else come from
-the canopy height through the ratios of the season's crop (`roughness.by_crop`) or the
-general ones; a zero canopy height (bare ground) gives z0 = 1 mm, not zero. A series
-bound to a variable uses the measured period value where valid.
+The canopy height comes from the station's plantings (`station.canopy`) or, without
+them, from its canopy series; a variable that measures it wins where valid. d and z0
+have their own series when the station gives them, else come from the canopy height
+through the ratios of the crop that sets it (`roughness.by_crop`) or the general ones;
+z0 is never below the 1 mm of bare soil. Without a series of their own, a bare field
+has no LAI and no d.
 """
 
 from __future__ import annotations
@@ -18,12 +19,13 @@ from datetime import date, datetime, timedelta
 import numpy as np
 
 from ..config.loader import Config
-from ..config.station import SEASON_BOUNDARIES, Event
+from ..config.station import SEASON_BOUNDARIES
+from ..station.canopy import Canopy, CanopyValue
 from ..station.series import SeriesModel, SeriesPoints, read_points
 from . import biomet
 
 QUANTITIES = ("canopy_height", "displacement_height", "roughness_length", "lai")
-Z0_BARE = 0.001  # m, the roughness length derived from a zero canopy height
+Z0_BARE = 0.001  # m, the roughness length of bare soil: the floor of z0
 _T0 = 273.15
 
 
@@ -43,18 +45,26 @@ class Geometry:
     displacement_ratio: float = 0.67
     roughness_ratio: float = 0.15
     by_crop: dict[str, dict[str, float]] = field(default_factory=dict)
-    seasons: list[datetime] = field(default_factory=list)  # season starts
+    seasons: list[datetime] = field(default_factory=list)  # season starts of the series
+    canopy: Canopy | None = None  # the plantings, when the station has them
+
+    def _measured(self, quantity: str, bio: biomet.BiometValues | None) -> float | None:
+        b = self.series.get(quantity)
+        if b is None or b.variable is None or bio is None:
+            return None
+        v = bio.get(b.variable)
+        return v if math.isfinite(v) else None
 
     def _value(
         self, quantity: str, t: datetime, bio: biomet.BiometValues | None
     ) -> tuple[float, str | None]:
+        if (v := self._measured(quantity, bio)) is not None:
+            return v, "data"
         b = self.series[quantity]
-        if b.variable is not None and bio is not None:
-            v = bio.get(b.variable)
-            if math.isfinite(v):
-                return v, "data"
         if b.model is None:
             raise SeriesError(f"{quantity}: no valid measured value and no points")
+        if t in self.seasons:  # that season starts with the next period
+            t -= timedelta(microseconds=1)
         value, origin = b.model.value(t)
         if origin == "missing":
             raise SeriesError(
@@ -63,53 +73,67 @@ class Geometry:
             )
         return value, origin
 
-    def at(
-        self, t: datetime, crop: str | None, bio: biomet.BiometValues | None = None
-    ) -> dict[str, object]:
+    def _height(
+        self, t: datetime, bio: biomet.BiometValues | None
+    ) -> tuple[float, str | None, CanopyValue | None]:
+        if self.canopy is None:
+            if "canopy_height" not in self.series:
+                return 0.0, None, None
+            h, origin = self._value("canopy_height", t, bio)
+            return h, origin, None
+        c = self.canopy.at(t)
+        if (v := self._measured("canopy_height", bio)) is not None:
+            return v, "data", c
+        if c.origin == "missing":
+            raise SeriesError(
+                f"canopy_height: the crop {c.crop!r} has no height for "
+                f"{t:%Y-%m-%d %H:%M} and no processing default"
+            )
+        return c.height, c.origin, c
+
+    def at(self, t: datetime, bio: biomet.BiometValues | None = None) -> dict[str, object]:
         """The geometry products of the period ending at `t`."""
-        if t in self.seasons:  # that season starts with the next period
-            t -= timedelta(microseconds=1)
         out: dict[str, object] = {}
         origins: dict[str, str | None] = {}
-        if "canopy_height" in self.series:
-            h, origins["canopy_height"] = self._value("canopy_height", t, bio)
-        else:
-            h, origins["canopy_height"] = 0.0, None
-        ratios = self.by_crop.get(crop or "", {})
+        h, origins["canopy_height"], c = self._height(t, bio)
+        bare = c is not None and c.origin == "bare"
+        ratios = self.by_crop.get((c.crop if c else None) or "", {})
         for q, key, general in (
             ("displacement_height", "displacement_ratio", self.displacement_ratio),
             ("roughness_length", "roughness_ratio", self.roughness_ratio),
         ):
+            floor = Z0_BARE if q == "roughness_length" else 0.0
             if q in self.series:
-                out[q], origins[q] = self._value(q, t, bio)
-            elif q == "roughness_length" and h == 0.0:
-                # Bare ground: the smallest roughness length instead of none.
-                out[q], origins[q] = Z0_BARE, origins["canopy_height"]
-            else:
-                out[q], origins[q] = ratios.get(key, general) * h, origins["canopy_height"]
+                try:
+                    out[q], origins[q] = self._value(q, t, bio)
+                    continue
+                except SeriesError:
+                    if not bare:
+                        raise
+            out[q] = max(ratios.get(key, general) * h, floor)
+            origins[q] = origins["canopy_height"]
         if "lai" in self.series:
-            out["lai"], origins["lai"] = self._value("lai", t, bio)
+            try:
+                out["lai"], origins["lai"] = self._value("lai", t, bio)
+            except SeriesError:
+                if c is None:
+                    raise
+                # LAI enters no flux: a crop without one leaves it empty.
+                out["lai"] = 0.0 if bare else math.nan
+                origins["lai"] = "bare" if bare else None
         out["canopy_height"] = h
+        out["crop"] = c.crop if c else None
         out["origins"] = origins
-        out["fit_rms"] = {
-            q: rms
+        rms = {
+            q: r
             for q, b in self.series.items()
-            if b.model is not None and (rms := b.model.fit_rms(t)) is not None
+            if b.model is not None and (r := b.model.fit_rms(t)) is not None
         }
+        grown = self.canopy.fit_rms(t, c.planting) if self.canopy and c else None
+        if grown is not None:
+            rms["canopy_height"] = grown
+        out["fit_rms"] = rms
         return out
-
-
-def _seasons(config: Config) -> tuple[list[datetime], dict[datetime, str | None]]:
-    starts: list[datetime] = []
-    crops: dict[datetime, str | None] = {}
-    for e in sorted(config.station.log, key=lambda e: e.time):
-        if e.event in SEASON_BOUNDARIES and e.from_ is None:
-            if starts and starts[-1] == e.time:
-                crops[e.time] = crops[e.time] or (e.crop if e.event is Event.SOWING else None)
-                continue
-            starts.append(e.time)
-            crops[e.time] = e.crop if e.event is Event.SOWING else None
-    return starts, crops
 
 
 def daily_temperature(series: biomet.BiometSeries, var: str) -> dict[date, tuple[float, float]]:
@@ -128,43 +152,80 @@ def daily_temperature(series: biomet.BiometSeries, var: str) -> dict[date, tuple
     return out
 
 
+def _canopy_choice(config: Config):
+    """The processing's method for the canopy height, under any of its names."""
+    series = config.processing.processing.series
+    aliases = [x.id for x in config.station.series if x.quantity == "canopy_height"]
+    return next((series[a] for a in [*aliases, "canopy_height", "canopy"] if a in series), None)
+
+
 def build(
     config: Config,
     bvars: list[biomet.BiometVariable],
     slow: dict[str, biomet.BiometSeries],
 ) -> Geometry:
     proc = config.processing.processing
-    starts, crops = _seasons(config)
+    daily: dict[date, tuple[float, float]] | None = None
+
+    def temperatures() -> dict[date, tuple[float, float]]:
+        nonlocal daily
+        if daily is None:
+            ta = next((v for v in bvars if v.key == "ta" and v.stream in slow), None)
+            daily = daily_temperature(slow[ta.stream], ta.id) if ta else {}
+        return daily
+
+    canopy = None
+    if config.station.plantings:
+        choice = _canopy_choice(config)
+        method = (choice.method if choice else None) or "linear"
+        canopy = Canopy(
+            config.station.plantings,
+            config.station.log,
+            method,
+            choice.default if choice else None,
+            choice.base_temperature_c if choice else {},
+            temperatures() if method == "thermal_time" else {},
+        )
+        starts = canopy.season_starts()
+    else:
+        starts = sorted(
+            {e.time for e in config.station.log if e.event in SEASON_BOUNDARIES and e.from_ is None}
+        )
     geo = Geometry(
         displacement_ratio=proc.roughness.displacement_ratio,
         roughness_ratio=proc.roughness.roughness_ratio,
         by_crop=proc.roughness.by_crop,
         seasons=starts,
+        canopy=canopy,
     )
+    # The crop of each series season: the one sown last when it starts.
+    crops: dict[datetime, str | None] = {}
+    for t in starts:
+        sown = [
+            (p.start or datetime.min, p.crop)
+            for p in config.station.plantings
+            if p.standing(t + timedelta(microseconds=1))
+        ]
+        crops[t] = max(sown)[1] if sown else None
     keys = {v.id: v.key for v in bvars}
-    daily: dict[date, tuple[float, float]] | None = None
     for ser in config.station.series:
         if ser.quantity not in QUANTITIES or ser.target != "site":
             continue
         aliases = [ser.id, ser.quantity] + (["canopy"] if ser.quantity == "canopy_height" else [])
         choice = next((proc.series[a] for a in aliases if a in proc.series), None)
-        method = choice.method if choice else "step"
+        method = (choice.method if choice else None) or "step"
         model = None
         if ser.file:
-            pts = read_points(config.resolve(ser.file))
-            if method == "thermal_time" and daily is None:
-                ta = next((v for v in bvars if v.key == "ta" and v.stream in slow), None)
-                daily = daily_temperature(slow[ta.stream], ta.id) if ta else {}
             model = SeriesModel(
-                pts,
+                read_points(config.resolve(ser.file)),
                 starts,
                 method,
                 choice.default if choice else None,
                 crops,
                 choice.base_temperature_c if choice else {},
-                daily or {},
+                temperatures() if method == "thermal_time" else {},
             )
-        elif choice is not None and choice.default is not None:
+        elif choice is not None and choice.default is not None and canopy is None:
             model = SeriesModel(SeriesPoints([], []), starts, method, choice.default)
         variable = keys.get(ser.variable) if ser.variable else None
         if model is None and variable is None:

@@ -28,10 +28,6 @@ def interval_us(text: str) -> int:
     return round(value * _US[unit])
 
 
-def frequency_hz(text: str) -> float:
-    return 1e6 / interval_us(text)
-
-
 _EPOCH = datetime(1970, 1, 1)
 
 

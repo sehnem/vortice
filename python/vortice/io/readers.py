@@ -19,6 +19,7 @@ import warnings
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
@@ -66,6 +67,12 @@ class Reader(Protocol):
 
     def read(self, path: Path, columns: list[str]) -> pl.DataFrame: ...
 
+    def read_window(
+        self, path: Path, columns: list[str], start: datetime, end: datetime
+    ) -> pl.DataFrame:
+        """The records from `start` to `end`; it may return more, never fewer."""
+        ...
+
 
 def reader_for(stream: Stream) -> Reader:
     fmt = stream.format
@@ -93,23 +100,46 @@ def _span_of(df: pl.DataFrame, ts: str) -> tuple[datetime, datetime] | None:
     return lo.replace(tzinfo=None), hi.replace(tzinfo=None)
 
 
+@lru_cache(maxsize=1 << 16)
+def _parquet_span(path: str, ts: str, size: int, mtime_ns: int):
+    """First and last timestamp of a file, remembered while its size and mtime hold: a
+    check asks for every file's span more than once, and so does the next check."""
+    row = (
+        pl.scan_parquet(path)
+        .select(pl.col(ts).min().alias("a"), pl.col(ts).max().alias("b"))
+        .collect()
+    )
+    a, b = row["a"][0], row["b"][0]
+    return None if a is None else (a.replace(tzinfo=None), b.replace(tzinfo=None))
+
+
 class ParquetReader:
     def __init__(self, stream: Stream) -> None:
         self.ts = stream.timestamp.column
 
     def span(self, path: Path) -> tuple[datetime, datetime] | None:
-        row = (
-            pl.scan_parquet(path)
-            .select(pl.col(self.ts).min().alias("a"), pl.col(self.ts).max().alias("b"))
-            .collect()
-        )
-        a, b = row["a"][0], row["b"][0]
-        return None if a is None else (a.replace(tzinfo=None), b.replace(tzinfo=None))
+        if not Path(path).is_file():  # a folder's mtime doesn't follow its files
+            return _parquet_span.__wrapped__(str(path), self.ts, 0, 0)
+        stat = Path(path).stat()
+        return _parquet_span(str(path), self.ts, stat.st_size, stat.st_mtime_ns)
 
-    def read(self, path: Path, columns: list[str]) -> pl.DataFrame:
+    def _scan(self, path: Path, columns: list[str]) -> pl.LazyFrame:
         lf = pl.scan_parquet(path)
         have = lf.collect_schema().names()
-        return lf.select([self.ts] + [c for c in columns if c in have and c != self.ts]).collect()
+        return lf.select([self.ts] + [c for c in columns if c in have and c != self.ts])
+
+    def read(self, path: Path, columns: list[str]) -> pl.DataFrame:
+        return self._scan(path, columns).collect()
+
+    def read_window(
+        self, path: Path, columns: list[str], start: datetime, end: datetime
+    ) -> pl.DataFrame:
+        # Row groups outside the window are skipped by their statistics: a day of a
+        # file holding months costs about a day.
+        lf = self._scan(path, columns)
+        if getattr(lf.collect_schema()[self.ts], "time_zone", None):
+            return lf.collect()
+        return lf.filter(pl.col(self.ts).is_between(start, end)).collect()
 
 
 def _records(
@@ -326,6 +356,11 @@ class _TextReader:
 
     def span(self, path: Path) -> tuple[datetime, datetime] | None:
         return _span_of(self.frame(path), self.ts)
+
+    def read_window(
+        self, path: Path, columns: list[str], start: datetime, end: datetime
+    ) -> pl.DataFrame:
+        return self.read(path, columns)  # text is parsed whole, once
 
     def read(self, path: Path, columns: list[str]) -> pl.DataFrame:
         df = self.frame(path)

@@ -63,7 +63,17 @@ def schema(kind: str) -> dict[str, Any]:
     unit_choices = catalogs()
     out["x-catalogs"] = {
         "instrument_models": {
-            k: {"kind": m.kind, "path_type": m.path_type} for k, m in sorted(MODELS.items())
+            k: {
+                "kind": m.kind,
+                "path_type": m.path_type,
+                "path_length_vertical_m": m.path_length_vertical_m,
+                "path_length_horizontal_m": m.path_length_horizontal_m,
+                "time_constant_s": m.time_constant_s,
+                "time_constant_hz": m.time_constant_hz,
+                "gas_head": m.gas_head,
+                "diagnostics": m.diagnostics,
+            }
+            for k, m in sorted(MODELS.items())
         },
         "roles": [r.value for r in Role],
         "events": [e.value for e in Event],

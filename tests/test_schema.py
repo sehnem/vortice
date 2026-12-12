@@ -15,8 +15,15 @@ def test_station_schema_has_units_and_catalogs():
     assert site["latitude_deg"]["x-unit"] == "degree"
     assert site["altitude_m"]["x-unit"] == "m"
     assert s["$defs"]["Equipment"]["properties"]["model"]["x-catalog"] == "instrument_models"
-    assert "li7500" in s["x-catalogs"]["instrument_models"]
-    assert "harvest" in s["x-catalogs"]["events"]
+    models = s["x-catalogs"]["instrument_models"]
+    assert "li7500" in models
+    # what a model still lacks is visible to a form: specifications ride along
+    assert models["irgason"]["gas_head"] == "irgason_ga"
+    assert models["li7200"]["diagnostics"] == "li7200"
+    assert models["li7700"]["diagnostics"] == "li7700"
+    assert models["irgason_ga"]["path_length_vertical_m"] == 0.0
+    assert models["li7500"]["time_constant_s"] > 0.0
+    assert "cutting" in s["x-catalogs"]["events"]
 
 
 def test_processing_schema_and_cli(capsys):

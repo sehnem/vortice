@@ -14,7 +14,6 @@ import numpy as np
 
 RD = 287.04  # J kg-1 K-1, dry air
 RW = 461.5  # J kg-1 K-1, water vapour
-RU = 8.314  # J mol-1 K-1
 MW_H2O = float(np.float64(np.float32(18.02e-3)))  # kg mol-1, float32-rounded (D3)
 MW_H2O_EXACT = 18.02e-3
 

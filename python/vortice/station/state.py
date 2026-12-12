@@ -22,7 +22,6 @@ from ..config.station import (
     ClockObservation,
     Entry,
     Equipment,
-    Event,
     Flag,
     LagWindow,
     Obstacle,
@@ -86,7 +85,7 @@ class StationState:
     calibrations: dict[str, Calibration]
     deployment: str
     season_start: datetime | None
-    crop: str | None
+    crops: tuple[str, ...]  # the crops on the field
 
     @cached_property
     def digest(self) -> str:
@@ -105,7 +104,7 @@ class StationState:
                 sorted(self.calibrations.items()),
                 self.deployment,
                 self.season_start,
-                self.crop,
+                self.crops,
             )
         )
         return hashlib.sha256(body.encode()).hexdigest()[:12]
@@ -207,6 +206,15 @@ def replay(station: Station) -> Timeline:
     """Replay the station's log (STN-2)."""
     entries = sorted(station.log, key=lambda e: e.time)
     _check_conflicts(entries)
+    # A planting or harvest changes what stands without a log entry of its own.
+    cropping = {t for t, _, _ in station.crop_events()}
+    boundaries = sorted(
+        cropping | {e.time for e in entries if e.event in SEASON_BOUNDARIES and e.from_ is None}
+    )
+    if entries:
+        logged = {e.time for e in entries if e.from_ is None}
+        added = [Entry(at=t) for t in cropping - logged if t > entries[0].time]
+        entries = sorted([*entries, *added], key=lambda e: e.time)
     equipment = {e.id: e for e in station.equipment}
     streams = {s.id: s for s in station.streams}
     site = station.site
@@ -216,8 +224,6 @@ def replay(station: Station) -> Timeline:
     profiles: dict[str, Profile] = {}
     calibrations: dict[str, Calibration] = {}
     deployment = ""
-    season_start: datetime | None = None
-    crop: str | None = None
     times: list[datetime] = []
     states: list[StationState] = []
     checks: list[tuple[datetime, str, Check]] = []
@@ -275,9 +281,6 @@ def replay(station: Station) -> Timeline:
             if sid not in streams:
                 raise StationError(f"{t}: clock of unknown stream {sid!r}")
             clocks.append((t, sid, obs))
-        if e.event in SEASON_BOUNDARIES:
-            season_start = t
-            crop = e.crop if e.event is Event.SOWING else None
         if _reads_data(e) or not deployment:
             deployment = e.deployment or t.isoformat(timespec="minutes")
         _check_units_unique(positions, t, equipment)
@@ -292,8 +295,12 @@ def replay(station: Station) -> Timeline:
             profiles=dict(profiles),
             calibrations=dict(calibrations),
             deployment=deployment,
-            season_start=season_start,
-            crop=crop,
+            season_start=boundaries[i - 1] if (i := bisect_right(boundaries, t)) else None,
+            crops=tuple(
+                p.crop
+                for p in station.plantings
+                if (p.start is None or p.start <= t) and (p.end is None or t < p.end)
+            ),
         )
         if times and times[-1] == t:
             states[-1] = state

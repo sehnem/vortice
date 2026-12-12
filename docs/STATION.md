@@ -11,7 +11,8 @@ Generated from the schemas by `make docs`; edit the descriptions in the code, no
 | `schema_version` | `1` |  | `1` |  |
 | `kind` | `"station"` |  | `"station"` |  |
 | `site` | table |  | **required** |  |
-| `crops` | table of table |  | `{}` | Crop ID to definition. Registration alone creates no sowing event, canopy observation or processing parameter. Existing crop tokens remain valid. |
+| `crops` | table of table |  | `{}` | Crop ID to definition. What grows when is in `plantings`. |
+| `plantings` | list of table |  | `[]` | The crops on the field over time; they give the canopy height. |
 | `variable_names` | table of string |  | `{}` | Variable ID to human-readable display name. Descriptive metadata only; does not rename source columns, processing references or output columns. |
 | `equipment` | list of table |  | `[]` |  |
 | `instrument_models` | list of table |  | `[]` |  |
@@ -41,6 +42,33 @@ Generated from the schemas by `make docs`; edit the descriptions in the code, no
 | `variety` | string \| none |  |  | Variety or cultivar, as recorded. |
 | `source` | string \| none |  |  | Source of the crop identification. |
 | `notes` | string \| none |  |  |  |
+
+## `plantings[]`
+
+One crop on the field, from planting to harvest. Plantings may overlap (a crop sown into one not yet harvested) and the field is bare between them. A permanent vegetation (a grassland, an orchard) has no harvest and may be older than the record; what is cut from it is a `cutting` log entry.
+
+| Key | Type | Unit | Default | Description |
+|---|---|---|---|---|
+| `id` | string |  | **required** |  |
+| `crop` | string |  | **required** | A key of `crops`. |
+| `planted` | datetime \| date \| none |  |  | Planting date; may be left out only for a permanent vegetation. |
+| `harvested` | datetime \| date \| none |  |  | Harvest (or removal) date; left out while it is standing. |
+| `permanent` | boolean |  | `false` | A perennial vegetation, not harvested yearly. |
+| `stubble_height_m` | number | m | `0.0` | Height left standing after the harvest, m. |
+| `heights` | list of table |  | `[]` | Canopy heights measured as it grows. |
+| `note` | string \| none |  |  |  |
+| `source` | string \| none |  |  | Where the dates come from. |
+
+## `plantings[].heights[]`
+
+One measured canopy height of a planting.
+
+| Key | Type | Unit | Default | Description |
+|---|---|---|---|---|
+| `at` | datetime \| date |  | **required** | When it was measured (in the site time zone). |
+| `height_m` | number | m | **required** | Canopy height, m. |
+| `note` | string \| none |  |  |  |
+| `source` | string \| none |  |  | Where the measurement comes from. |
 
 ## `equipment[]`
 
@@ -92,6 +120,7 @@ A user-declared instrument model, with the fields of the model tables. `base` st
 | `cross_wind_angle_deg` | number \| none | degree |  |  |
 | `angle_of_attack` | `"nakai_06"` \| `"nakai_12"` \| none |  |  |  |
 | `diagnostic_ok_codes` | list of integer \| none |  |  |  |
+| `diagnostic_flag_mask` | integer \| none |  |  | The bits of the sonic's diagnostic word that are fault flags. |
 | `gas_head` | string \| none |  |  | An integrated sonic's analyzer head: its model id. |
 | `note` | string \| none |  |  | Where the values come from. |
 
@@ -140,8 +169,7 @@ One log entry: something happened (`at`) or was true for a while (`from`/`to`). 
 | `from` | datetime \| date \| none |  |  | Start of an interval entry. |
 | `to` | datetime \| date \| none |  |  | End of an interval entry. |
 | `note` | string \| none |  |  |  |
-| `event` | `"installation"` \| `"removal"` \| `"swap"` \| `"maintenance"` \| `"visit"` \| `"program_change"` \| `"calibration"` \| `"sowing"` \| `"emergence"` \| `"harvest"` \| `"cutting"` \| `"grazing_start"` \| `"grazing_end"` \| `"tillage"` \| `"irrigation"` \| `"fertilization"` \| `"burning"` \| `"land_cover_change"` \| `"other"` \| none |  |  | What happened; the fields below say what changed. |
-| `crop` | string \| none |  |  | The crop from now on. |
+| `event` | `"installation"` \| `"removal"` \| `"swap"` \| `"maintenance"` \| `"visit"` \| `"program_change"` \| `"calibration"` \| `"emergence"` \| `"cutting"` \| `"grazing_start"` \| `"grazing_end"` \| `"tillage"` \| `"irrigation"` \| `"fertilization"` \| `"burning"` \| `"land_cover_change"` \| `"other"` \| none |  |  | What happened; the fields below say what changed. |
 | `source` | string \| none |  |  | Where the information comes from. |
 | `attachments` | list of string |  | `[]` |  |
 | `deployment` | string \| none |  |  | Name of the deployment this entry starts (default: its date). |

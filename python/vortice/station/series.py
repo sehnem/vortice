@@ -14,10 +14,11 @@ between them:
   days, ((Tmax + Tmin)/2 − Tbase) per day, at least 0 (McMaster & Wilhelm 1997), with
   the base temperature of the season's crop.
 
-No method crosses a season boundary (sowing, harvest, cutting, grazing changes,
-tillage, burning, land-cover change). Before a season's first point its value holds,
-after its last point the last value does (origin `extrapolated`); a season without a
-point takes the configured default (origin `default`) or has no value.
+No method crosses a season boundary (cutting, grazing changes, tillage, burning,
+land-cover change, and the planting and harvest dates of `station.canopy`). Before a
+season's first point its value holds, after its last point the last value does (origin
+`extrapolated`); a season without a point takes the configured default (origin
+`default`) or has no value.
 """
 
 from __future__ import annotations
@@ -153,6 +154,7 @@ class SeriesModel:
     crops: dict[datetime, str | None] = field(default_factory=dict)  # season start → crop
     base_temperature_c: dict[str, float] = field(default_factory=dict)
     daily_t: dict[date, tuple[float, float]] = field(default_factory=dict)  # (Tmin, Tmax) °C
+    crop: str | None = None  # the crop of every season without one in `crops`
     _fits: dict[int, LogisticFit] = field(default_factory=dict)
 
     def _season(self, t: datetime) -> tuple[int, datetime | None, datetime | None]:
@@ -206,7 +208,7 @@ class SeriesModel:
             x = np.array([_seconds(u) for u in ts])
             return pchip(x, np.array(vs), _seconds(t)), "interpolated:pchip"
         if m == "thermal_time":
-            crop = self.crops.get(lo) if lo is not None else None
+            crop = self.crops.get(lo, self.crop) if lo is not None else self.crop
             if crop is None or crop not in self.base_temperature_c:
                 raise ValueError(
                     f"thermal_time needs a base temperature for the season's crop ({crop!r})"

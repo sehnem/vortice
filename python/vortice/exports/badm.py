@@ -34,8 +34,6 @@ INST_MODEL = {
 # Log events → (group, LIST value); a None value takes "Other" with the event in the
 # comment.
 EVENTS: dict[Event, tuple[str, str | None]] = {
-    Event.SOWING: ("DM_PLANTING", "Sowing crop seeds"),
-    Event.HARVEST: ("DM_AGRICULTURE", "Harvest"),
     Event.CUTTING: ("DM_AGRICULTURE", None),
     Event.TILLAGE: ("DM_TILL", None),
     Event.FERTILIZATION: ("DM_FERT_M", None),
@@ -133,10 +131,7 @@ def export(config: Config, site_id: str, target: Path) -> list[Path]:
         pts = read_points(config.resolve(s.file))
         for t, v in zip(pts.times, pts.values, strict=True):
             if s.quantity == "canopy_height":
-                out.group(
-                    "HEIGHTC",
-                    {"HEIGHTC": v, "HEIGHTC_STATISTIC": "Mean", "HEIGHTC_DATE": _ts(t)},
-                )
+                _height(out, t, v)
             else:
                 out.group(
                     "LAI",
@@ -149,7 +144,13 @@ def export(config: Config, site_id: str, target: Path) -> list[Path]:
                     },
                 )
         out.note(f"series.{s.id}", "statistic", "the series does not say; written as Mean")
+    for p in st.plantings:
+        for h in sorted(p.heights, key=lambda h: h.time):
+            _height(out, h.time, h.height_m)
+        if p.heights:
+            out.note(f"plantings.{p.id}", "statistic", "heights not described; written as Mean")
     _instruments(config, tl, out)
+    _plantings(config, out)
     _events(config, out)
     target.mkdir(parents=True, exist_ok=True)
     main = target / f"{site_id}_BADM.csv"
@@ -163,6 +164,23 @@ def export(config: Config, site_id: str, target: Path) -> list[Path]:
         w.writerow(["station_item", "value", "reason"])
         w.writerows(out.unmapped)
     return [main, side]
+
+
+def _height(out: _Rows, t: datetime, v: float) -> None:
+    out.group("HEIGHTC", {"HEIGHTC": v, "HEIGHTC_STATISTIC": "Mean", "HEIGHTC_DATE": _ts(t)})
+
+
+def _plantings(config: Config, out: _Rows) -> None:
+    """Planting and harvest dates as management groups."""
+    for t, what, p in config.station.crop_events():
+        crop = config.station.crops[p.crop]
+        name = " ".join(x for x in (crop.name, crop.variety, p.note) if x)
+        group, value = (
+            ("DM_PLANTING", "Sowing crop seeds")
+            if what == "planting"
+            else ("DM_AGRICULTURE", "Harvest")
+        )
+        out.group(group, {group: value, "DM_DATE": _ts(t), "DM_COMMENT": name or None})
 
 
 def _instruments(config: Config, tl, out: _Rows) -> None:
@@ -229,9 +247,7 @@ def _events(config: Config, out: _Rows) -> None:
         if e.event not in EVENTS:
             continue
         group, value = EVENTS[e.event]
-        comment = " ".join(
-            x for x in (e.event.value if value is None else None, e.crop, e.note) if x
-        )
+        comment = " ".join(x for x in (e.event.value if value is None else None, e.note) if x)
         out.group(
             group,
             {group: value or "Other", "DM_DATE": _ts(e.time), "DM_COMMENT": comment or None},

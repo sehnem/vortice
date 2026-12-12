@@ -77,13 +77,14 @@ at = 2025-01-01T00:00:00
 event = "installation"
 positions.sonic = { unit = "s1", system = "ec", height_m = 3.0, north_offset_deg = 90.0 }
 variables.u = { stream = "hf", column = "u", position = "sonic", role = "wind_u" }
-[[log]]
-at = 2025-03-01T00:00:00
-event = "sowing"
+[crops.soybean]
+name = "Soybean"
+[[plantings]]
+id = "soy-2025"
 crop = "soybean"
-[[log]]
-at = 2025-07-01T00:00:00
-event = "harvest"
+planted = 2025-03-01
+harvested = 2025-07-01
+heights = [{ at = 2025-05-01, height_m = 0.8 }]
 """
     )
     main, side = badm.export(load(st), "XX-Tst", tmp_path / "b")
@@ -96,6 +97,7 @@ event = "harvest"
     assert ("UTC_OFFSET", "-3") in got
     assert ("INST_MODEL", "SA-Campbell CSAT-3") in got and ("INST_SN", "1234") in got
     assert ("DM_PLANTING", "Sowing crop seeds") in got and ("DM_AGRICULTURE", "Harvest") in got
+    assert ("HEIGHTC", "0.8") in got and ("HEIGHTC_DATE", "202505010000") in got
     assert side.exists()
 
 

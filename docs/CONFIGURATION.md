@@ -11,7 +11,7 @@ Generated from the schemas by `make docs`; edit the descriptions in the code, no
 | `schema_version` | `1` |  | `1` |  |
 | `kind` | `"processing"` |  | `"processing"` |  |
 | `station` | string |  | **required** | Path of the station file, relative to this file. |
-| `systems` | table of table |  | `{}` |  |
+| `systems` | table of table |  | `{}` | Per EC system, the variables chosen for the fluxes when the station has several candidates. |
 | `periods` | table |  |  |  |
 | `processing` | table |  |  |  |
 | `qc` | table |  |  |  |
@@ -31,29 +31,29 @@ Generated from the schemas by `make docs`; edit the descriptions in the code, no
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `start` | datetime \| none |  |  |  |
-| `end` | datetime \| none |  |  |  |
+| `start` | datetime \| none |  |  | First period to process, in the site's recorded clock; unset: the first. |
+| `end` | datetime \| none |  |  | Last period to process, in the site's recorded clock; unset: the last. |
 
 ## `processing`
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `numerics` | `"sequential"` \| `"compensated"` |  | `"sequential"` |  |
-| `averaging` | string |  | `"30 min"` |  |
-| `max_missing_pct` | number | % | `10.0` |  |
+| `numerics` | `"sequential"` \| `"compensated"` |  | `"sequential"` | Arithmetic of the statistics: sequential (plain sums, the reference result) or compensated (blocked sums and two-pass moments; results differ only at rounding level, around 1e-12 relative). |
+| `averaging` | string |  | `"30 min"` | Length of each flux averaging period, for example 30 min. |
+| `max_missing_pct` | number | % | `10.0` | Largest share of a variable's samples that may be missing in a period: a variable with more is removed for that period. |
 | `missing_samples` | `"period"` \| `"records"` |  | `"period"` | How a variable's missing share is counted: against every sample slot of the period's time grid, absent records included (period), or only among the records present (records, the reference implementation's way). |
 | `sonic` | table |  |  |  |
-| `boundary_periods` | `"skip"` \| `"split"` |  | `"skip"` |  |
+| `boundary_periods` | `"skip"` \| `"split"` |  | `"skip"` | A period that a change of deployment (sensor swap, move) falls inside: skip it, or split it into one period per part. |
 | `duplicates` | `"fail"` \| `"first"` \| `"last"` |  | `"first"` | Records sharing a sample slot (duplicated or off-grid timestamps): the first in file order fills it, the last does, or the period fails. |
 | `rotation` | table |  |  |  |
 | `detrending` | table |  |  |  |
 | `timelag` | table |  |  |  |
-| `wpl` | `"none"` \| `"point_by_point"` |  | `"none"` |  |
+| `wpl` | `"none"` \| `"point_by_point"` |  | `"none"` | Density correction of the gas fluxes for fluctuations of air density (Webb, Pearman & Leuning): point by point applies the treatment that suits an open- or closed-path analyzer; none leaves the fluxes as measured. |
 | `drift` | table |  |  |  |
 | `random_uncertainty` | table |  |  |  |
 | `footprint` | table |  |  |  |
 | `ambient` | table |  |  |  |
-| `series` | table of table |  | `{}` |  |
+| `series` | table of table |  | `{}` | Per station series (the canopy height, leaf area index, ...): how the time between its points is filled. |
 | `roughness` | table |  |  |  |
 | `clock` | table |  |  |  |
 | `logbook` | table |  |  |  |
@@ -74,7 +74,7 @@ Corrections of the sonic's raw output.
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `method` | `"double"` \| `"triple"` \| `"planar_fit"` \| `"planar_fit_no_bias"` \| `"none"` |  | `"double"` |  |
+| `method` | `"double"` \| `"triple"` \| `"planar_fit"` \| `"planar_fit_no_bias"` \| `"none"` |  | `"double"` | How the wind axes are aligned with the mean flow so that the mean vertical wind is zero: double (two rotations per period), triple (a third one removes the cross-stream stress), planar fit (one tilt plane fitted to many periods, see its settings), planar fit without bias (the same, without fitting an offset of the vertical wind), or none. |
 | `planar_fit` | table |  |  |  |
 
 ## `processing.rotation.planar_fit`
@@ -105,8 +105,8 @@ Corrections of the sonic's raw output.
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `method` | `"block_average"` \| `"linear"` \| `"running_mean"` \| `"exponential"` |  | `"block_average"` |  |
-| `time_constant_s` | number \| none | s |  |  |
+| `method` | `"block_average"` \| `"linear"` \| `"running_mean"` \| `"exponential"` |  | `"block_average"` | How slow trends are removed from the fast data before the covariances: block average (the mean of the period), a straight line, a running mean or an exponential average (both need a time constant). |
+| `time_constant_s` | number \| none | s |  | Seconds. Linear: the window of the fit (unset: the whole period); running mean and exponential: the time constant. |
 
 ## `processing.timelag`
 
@@ -114,8 +114,8 @@ Corrections of the sonic's raw output.
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `method` | `"none"` \| `"nominal"` \| `"covariance_max"` \| `"optimization"` |  | `"covariance_max"` |  |
-| `fallback` | `"nominal"` \| `"none"` |  | `"nominal"` |  |
+| `method` | `"none"` \| `"nominal"` \| `"covariance_max"` \| `"optimization"` |  | `"covariance_max"` | How the delay between the sonic and a gas analyzer is found: none, nominal (a fixed lag), covariance maximum (searched around the nominal lag in every period) or optimization (lags learned from a stretch of data, by humidity class). |
+| `fallback` | `"nominal"` \| `"none"` |  | `"nominal"` | The lag used when the covariance maximum lands on an edge of its search window: the nominal lag, or the edge itself (none). |
 | `reference_variable` | string \| none |  |  | Variable the scalars are lagged against; the vertical wind if absent. |
 | `stochastic_detrend` | boolean |  | `false` | Maximize the covariance of first differences (stochastic detrending). |
 | `low_snr` | table |  |  |  |
@@ -159,36 +159,36 @@ Low signal-to-noise lags (Langford et al. 2015): the covariance maximum is used 
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `method` | `"none"` \| `"linear"` \| `"signal_strength"` |  | `"none"` |  |
+| `method` | `"none"` \| `"linear"` \| `"signal_strength"` |  | `"none"` | Correction of the drift of each analyzer's CO2 and H2O between calibrations: none, linear in time, or by the analyzer's signal strength. |
 
 ## `processing.random_uncertainty`
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `method` | `"none"` \| `"finkelstein_sims_01"` \| `"mann_lenschow_94"` \| `"mahrt_98"` |  | `"none"` |  |
-| `integral_time_scale` | `"cross_e"` \| `"cross_0"` \| `"full_integral"` |  | `"cross_e"` |  |
-| `max_lag_s` | number | s | `10.0` |  |
+| `method` | `"none"` \| `"finkelstein_sims_01"` \| `"mann_lenschow_94"` \| `"mahrt_98"` |  | `"none"` | Estimate of the random error of each flux: none, or the method of Finkelstein & Sims (2001), Mann & Lenschow (1994) or Mahrt (1998). |
+| `integral_time_scale` | `"cross_e"` \| `"cross_0"` \| `"full_integral"` |  | `"cross_e"` | How the integral time scale is taken from the autocovariance: where it falls to 1/e, at its first zero crossing, or as the full integral. |
+| `max_lag_s` | number | s | `10.0` | Seconds. The longest lag used to find the integral time scale. |
 
 ## `processing.footprint`
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `model` | `"none"` \| `"kljun_04"` \| `"kormann_meixner_01"` \| `"hsieh_00"` \| `"kljun_15"` |  | `"none"` |  |
-| `strict` | boolean |  | `false` |  |
+| `model` | `"none"` \| `"kljun_04"` \| `"kormann_meixner_01"` \| `"hsieh_00"` \| `"kljun_15"` |  | `"none"` | Model of the flux footprint, the area the flux comes from: none, Kljun et al. (2004), Kormann & Meixner (2001), Hsieh et al. (2000) or Kljun et al. (2015). |
+| `strict` | boolean |  | `false` | kljun_04: give no footprint outside the model's validity range instead of falling back to Kormann & Meixner (2001). |
 | `boundary_layer_height_m` | number \| none | m |  | kljun_15: the boundary-layer height; unset: Nieuwstadt's (1981) estimate in stable conditions, 1000 m otherwise. |
 
 ## `processing.ambient`
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `temperature` | list of TemperatureSource |  | `["biomet", "air_temperature", "sonic"]` |  |
-| `pressure` | list of PressureSource |  | `["biomet", "air_pressure", "altitude"]` |  |
+| `temperature` | list of TemperatureSource |  | `["biomet", "air_temperature", "sonic"]` | Where the ambient air temperature comes from, tried in this order: the first source with a valid value for the period is used. |
+| `pressure` | list of PressureSource |  | `["biomet", "air_pressure", "altitude"]` | Where the ambient air pressure comes from, tried in this order: the first source with a valid value for the period is used. altitude estimates it from the altitude of the site. |
 
 ## `processing.series.<id>`
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `method` | `"step"` \| `"linear"` \| `"pchip"` \| `"logistic"` \| `"thermal_time"` |  | `"step"` |  |
+| `method` | `"step"` \| `"linear"` \| `"pchip"` \| `"logistic"` \| `"thermal_time"` \| none |  |  | How the time between points is filled. Unset: linear for the heights of plantings, step for station series. |
 | `default` | number \| none |  |  |  |
 | `base_temperature_c` | table of number | °C | `{}` |  |
 
@@ -196,22 +196,22 @@ Low signal-to-noise lags (Langford et al. 2015): the covariance maximum is used 
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `displacement_ratio` | number |  | `0.67` |  |
-| `roughness_ratio` | number |  | `0.15` | z0 over the canopy height; a zero canopy height gives z0 = 0.001 m. |
-| `by_crop` | table of table of number |  | `{}` |  |
+| `displacement_ratio` | number |  | `0.67` | The displacement height d over the canopy height. |
+| `roughness_ratio` | number |  | `0.15` | z0 over the canopy height; never below 0.001 m (bare soil). |
+| `by_crop` | table of table of number |  | `{}` | Per crop, ratios that replace the two above. |
 
 ## `processing.clock`
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `apply` | boolean |  | `true` |  |
+| `apply` | boolean |  | `true` | Correct the timestamps of each stream with the clock observations of the station log. Off: timestamps are used as recorded. |
 
 ## `processing.logbook`
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `invalid` | `"remove"` \| `"flag"` \| `"ignore"` |  | `"remove"` |  |
-| `suspect` | `"flag"` \| `"ignore"` |  | `"flag"` |  |
+| `invalid` | `"remove"` \| `"flag"` \| `"ignore"` |  | `"remove"` | What a station-log interval marked invalid does: remove (the flagged variables are removed for the period), flag (they stay, and the quality flag of every flux they feed is raised to the worst class) or ignore. |
+| `suspect` | `"flag"` \| `"ignore"` |  | `"flag"` | What an interval marked suspect does: flag (the quality flags of the fluxes concerned are raised to at least 1) or ignore. |
 
 ## `processing.fast_temperature`
 
@@ -231,7 +231,7 @@ A fast thermocouple (`fast_temperature` role).
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `scheme` | `"mauder_foken_04"` \| `"foken_03"` \| `"goeckede_06"` \| `"vitale_20"` \| `"none"` |  | `"mauder_foken_04"` |  |
+| `scheme` | `"mauder_foken_04"` \| `"foken_03"` \| `"goeckede_06"` \| `"vitale_20"` \| `"none"` |  | `"mauder_foken_04"` | How the individual tests are combined into one quality flag per flux: the scheme of Mauder & Foken (2004), Foken (2003), Göckede et al. (2006) or Vitale et al. (2020), or none. |
 | `tests` | table |  |  |  |
 | `detection_limit` | table |  |  |  |
 
@@ -514,8 +514,8 @@ Flux limit of detection and analyzer noise (Langford et al. 2015; Lenschow et al
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `high_frequency` | `"none"` \| `"moncrieff_97"` \| `"massman_00"` \| `"horst_97"` \| `"ibrom_07"` \| `"fratini_12"` |  | `"moncrieff_97"` |  |
-| `low_frequency` | `"analytic"` \| `"none"` |  | `"analytic"` |  |
+| `high_frequency` | `"none"` \| `"moncrieff_97"` \| `"massman_00"` \| `"horst_97"` \| `"ibrom_07"` \| `"fratini_12"` |  | `"moncrieff_97"` | Correction of the flux lost at high frequencies (sensor response, path averaging, tube attenuation): none, or the method of Moncrieff et al. (1997), Massman (2000), Horst (1997), Ibrom et al. (2007) or Fratini et al. (2012). The last three estimate the cut-off frequencies from your own spectra. |
+| `low_frequency` | `"analytic"` \| `"none"` |  | `"analytic"` | Correction of the flux lost at low frequencies by detrending: analytic, or none. |
 | `correct_ghg_block_average` | boolean |  | `false` | Closed path: the LI-7550's block averaging of its analog outputs. |
 | `correct_ghg_zero_order_hold` | boolean |  | `false` | Closed path: the zero-order hold of the sonic data it re-samples. |
 | `in_situ` | table |  |  |  |
@@ -569,8 +569,8 @@ Ogive convergence check (Moncrieff et al. 2004).
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `min_coverage_pct` | number \| none | % |  |  |
-| `sources` | table of list of string |  | `{}` |  |
+| `min_coverage_pct` | number \| none | % |  | Smallest share of a period a low-frequency measurement must cover to be reported for it. |
+| `sources` | table of list of string |  | `{}` | Per measurement, the variables it is taken from, in order of preference. |
 
 ## `output`
 
@@ -578,7 +578,7 @@ Ogive convergence check (Moncrieff et al. 2004).
 
 | Key | Type | Unit | Default | Description |
 |---|---|---|---|---|
-| `path` | string |  | `"out"` |  |
-| `formats` | list of OutputFormat |  | `["parquet"]` |  |
-| `tables` | list of OptionalTable |  | `["biomet", "user_variables"]` |  |
+| `path` | string |  | `"out"` | Folder the output tables are written to, relative to this file. |
+| `formats` | list of OutputFormat |  | `["parquet"]` | File formats of every output table. |
+| `tables` | list of OptionalTable |  | `["biomet", "user_variables"]` | Tables written besides the fluxes and the periods. |
 | `missing` | string |  | `""` | CSV: how a missing value is written. |

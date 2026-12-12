@@ -86,6 +86,40 @@ path_length_vertical_m = 0.1
         load_station(_station(tmp_path, body))
 
 
+def test_an_integrated_sonics_gas_head_must_be_complete(tmp_path: Path):
+    """The IRGASON's analyzer head ships without optics: a station using it declares
+    them, and is refused (at load, not at the first run) until it does."""
+    body = """
+[[equipment]]
+id = "ec"
+kind = "sonic"
+model = "irgason"
+"""
+    with pytest.raises(
+        ConfigError, match=r"gas analyzer head .irgason_ga.*lacks path_length_vertical_m"
+    ):
+        load_station(_station(tmp_path, body))
+    complete = """
+[[instrument_models]]
+id = "irgason_head"
+base = "irgason_ga"
+path_length_vertical_m = 0.1537
+path_length_horizontal_m = 0.0095
+time_constant_s = 0.1
+
+[[instrument_models]]
+id = "irgason_declared"
+base = "irgason"
+gas_head = "irgason_head"
+
+[[equipment]]
+id = "ec"
+kind = "sonic"
+model = "irgason_declared"
+"""
+    load_station(_station(tmp_path, complete))
+
+
 def test_a_built_in_id_cannot_be_redeclared(tmp_path: Path):
     body = """
 [[instrument_models]]

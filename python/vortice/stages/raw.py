@@ -31,6 +31,27 @@ def admit(state: PeriodState) -> PeriodState | Skip:
 _LI7700_BAD = np.int64((1 << 5) | (0xF << 8) | (0x7 << 13))
 
 
+def diagnostic_bad(word: np.ndarray, layout: str, model: str) -> np.ndarray:
+    """Which samples a diagnostic word of this layout marks as bad (missing is not): for
+    an anemometer any non-zero word (but the codes its model declares fine), or only the
+    flag bits where the model's word carries more than flags."""
+    valid = ~np.isnan(word)
+    ints = np.where(valid, word, 0.0).astype(np.int64)
+    if layout == "anemometer":
+        info = model_info(model)
+        if info.diagnostic_flag_mask:
+            return valid & ((ints & info.diagnostic_flag_mask) != 0)
+        bad = valid & (word != 0)
+        for code in info.diagnostic_ok_codes:
+            bad &= word != code
+        return bad
+    if layout == "li7700":
+        return valid & ((ints & _LI7700_BAD) != 0)
+    if layout == "li7200":
+        return valid & ((((ints >> 5) & 0xF) < 15) | (((ints >> 12) & 1) == 0))
+    raise ValueError(f"unknown diagnostic layout {layout!r}")
+
+
 def diagnostics(state: PeriodState) -> PeriodState:
     """Remove samples an instrument's diagnostic word marks as bad (plan 07, SCR-2)."""
     s, f = state.settings, state.frame
@@ -38,20 +59,7 @@ def diagnostics(state: PeriodState) -> PeriodState:
     for var, layout in s.diagnostics.items():
         if not f.has(var):
             continue
-        d = f.col(var)
-        valid = ~np.isnan(d)
-        ints = np.where(valid, d, 0.0).astype(np.int64)
-        if layout == "anemometer":
-            bad = valid & (d != 0)
-            ok_codes = model_info(s.variables[var].model or "").diagnostic_ok_codes
-            for code in ok_codes:
-                bad &= d != code
-        elif layout == "li7700":
-            bad = valid & ((ints & _LI7700_BAD) != 0)
-        elif layout == "li7200":
-            bad = valid & ((((ints >> 5) & 0xF) < 15) | (((ints >> 12) & 1) == 0))
-        else:
-            raise ValueError(f"unknown diagnostic layout {layout!r}")
+        bad = diagnostic_bad(f.col(var), layout, s.variables[var].model or "")
         for target in s.diagnostic_targets[var]:
             data[f.row(target), bad] = np.nan
     return state.evolve(frame=f.with_data(data))

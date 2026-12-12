@@ -106,20 +106,31 @@ def _frame(rows: list[dict], table: str) -> pl.DataFrame:
 
 
 def events(config: Config) -> pl.DataFrame:
-    """Every log entry with an event or a note."""
+    """Every log entry with an event or a note, and every planting and harvest."""
     rows = [
         {
             "at": e.time,
             "event": e.event.value if e.event else None,
-            "crop": e.crop,
+            "crop": None,
             "note": e.note,
             "source": e.source,
             "attachments": ";".join(e.attachments) or None,
         }
-        for e in sorted(config.station.log, key=lambda e: e.time)
+        for e in config.station.log
         if e.event is not None or e.note
     ]
-    return _frame(rows, "events")
+    rows += [
+        {
+            "at": t,
+            "event": what,
+            "crop": p.crop,
+            "note": p.note,
+            "source": p.source,
+            "attachments": None,
+        }
+        for t, what, p in config.station.crop_events()
+    ]
+    return _frame(sorted(rows, key=lambda r: r["at"]), "events")
 
 
 def flags(config: Config) -> pl.DataFrame:
@@ -144,8 +155,18 @@ def flags(config: Config) -> pl.DataFrame:
 
 
 def series(config: Config) -> pl.DataFrame:
-    """The series points as given."""
-    rows = []
+    """The series points and the plantings' canopy heights, as given."""
+    rows = [
+        {
+            "series": p.id,
+            "quantity": "canopy_height",
+            "target": "site",
+            "at": h.time,
+            "value": h.height_m,
+        }
+        for p in config.station.plantings
+        for h in sorted(p.heights, key=lambda h: h.time)
+    ]
     for s in config.station.series:
         if not s.file:
             continue

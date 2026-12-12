@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 import tomli_w
 
+from vortice.config.loader import ConfigError, load
 from vortice.engine.executor import run_parallel
 from vortice.instruments import model_info
 
@@ -72,9 +73,8 @@ def test_one_unit_equals_two_with_zero_separation(tmp_path: Path):
             assert _eq(v, b[k][col]), (k, col)
 
 
-def test_an_undeclared_gas_head_is_an_error_with_the_hint(tmp_path: Path):
-    w = run_parallel(
-        _config(tmp_path, "bare", True, declare=False), None, 1, 8, start=START, end=END
-    )
-    assert {p["status"] for p in w.periods} == {"error"}
-    assert "base = 'irgason_ga'" in w.periods[0]["reason"]
+def test_an_undeclared_gas_head_is_refused_at_load_with_the_hint(tmp_path: Path):
+    """Not at the first period: a station whose integrated sonic has no analyzer optics
+    never loads, so no screen can hand it to a run."""
+    with pytest.raises(ConfigError, match="base = 'irgason_ga'"):
+        load(_config(tmp_path, "bare", True, declare=False))

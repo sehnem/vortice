@@ -7,7 +7,8 @@ Suite U15), each with its source, and what a file is (`vortice inspect`).
   writes them) and column descriptions;
 - TOA5 and TOB1/2/3 files: the header's station name, logger model and serial, OS,
   program and table, and the columns with their units;
-- Parquet: the file's key-value metadata and its columns;
+- Parquet: the file's key-value metadata and its columns, with the units listed in
+  `source_columns`/`source_units`;
 - CSV: its columns.
 """
 
@@ -187,7 +188,18 @@ def _campbell(path: Path) -> list[Fact]:
 def _parquet(path: Path) -> list[Fact]:
     meta = pl.read_parquet_metadata(path)
     original = json.loads(meta.get("vortice.source.facts", "[]"))
-    return [Fact(**f) for f in original] + [
+    facts = [Fact(**f) for f in original]
+    stated = {f.key for f in facts}
+    # Archives converted from logger files list the columns and their units apart.
+    columns = meta.get("source_columns", "").split(",")
+    units = meta.get("source_units", "").split(",")
+    if len(columns) == len(units):
+        facts += [
+            Fact(f"column.{c}.unit_in", u, f"{path.name}: source_units")
+            for c, u in zip(columns, units, strict=True)
+            if c and u not in ("", "unitless") and f"column.{c}.unit_in" not in stated
+        ]
+    return facts + [
         Fact(f"parquet.{k}", v[:2000], path.name)
         for k, v in meta.items()
         if not k.startswith("ARROW:") and k != "pandas"
@@ -326,6 +338,8 @@ def inspect(
         bounded = _inspect_tob(p, stream)
         if bounded is not None:
             return bounded
+    if frame is None and table == "data" and sniff(p) == "parquet":
+        return _inspect_parquet(p, stream)
     if frame is None:
         df, kind, ts = _read(p, None, strict, table, stream)
     else:
@@ -338,18 +352,37 @@ def inspect(
             confirm_stream(p, stream)
             kind = stream.format
         df, ts = frame, (stream or _stream(p, kind)).timestamp.column
-    first = last = step = None
-    if ts in df.columns:
-        us = df[ts].drop_nulls().sort().dt.epoch("us").to_numpy()
-        if us.size:
-            first = datetime(1970, 1, 1) + (us[0] * _US)
-            last = datetime(1970, 1, 1) + (us[-1] * _US)
-        if us.size > 1:
-            values, counts = np.unique(np.diff(us), return_counts=True)
-            step = float(values[np.argmax(counts)]) / 1e6
+    first, last, step = _times(df[ts]) if ts in df.columns else (None, None, None)
     return Inspection(
         p, kind, tuple(c for c in df.columns if c != ts), first, last, step, df.height, ts
     )
+
+
+def _times(stamps: pl.Series) -> tuple[datetime | None, datetime | None, float | None]:
+    """First and last timestamp, and the most frequent step between them (seconds)."""
+    first = last = step = None
+    us = stamps.drop_nulls().sort().dt.epoch("us").to_numpy()
+    if us.size:
+        first = datetime(1970, 1, 1) + (us[0] * _US)
+        last = datetime(1970, 1, 1) + (us[-1] * _US)
+    if us.size > 1:
+        values, counts = np.unique(np.diff(us), return_counts=True)
+        step = float(values[np.argmax(counts)]) / 1e6
+    return first, last, step
+
+
+def _inspect_parquet(path: Path, stream: Stream | None) -> Inspection:
+    """The summary from the schema and the timestamp column alone: the other columns
+    of a file of tens of millions of records are not decoded."""
+    configured = stream or _stream(path, "parquet")
+    if stream is not None:
+        from .preview import confirm_stream
+
+        confirm_stream(path, configured)
+    ts = configured.timestamp.column
+    stamps = pl.read_parquet(path, columns=[ts])[ts]
+    columns = tuple(c for c in pl.read_parquet_schema(path) if c != ts)
+    return Inspection(path, "parquet", columns, *_times(stamps), stamps.len(), ts)
 
 
 def _inspect_tob(path: Path, stream: Stream | None) -> Inspection | None:

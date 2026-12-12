@@ -13,6 +13,8 @@
 # `cross_wind_default` when the correction is on unless the processing says otherwise.
 # `angle_of_attack`: the Nakai calibration that applies to the model.
 # `diagnostic_ok_codes`: anemometer diagnostic values besides 0 that mean good data.
+# `diagnostic_flag_mask`: the bits of an anemometer's word that are fault flags, when the
+# rest of the word is not (the CSAT3's flags are bits 12-15; its low bits count records).
 # `gas_head`: an integrated sonic's analyzer head; the unit then fills a sonic and an
 # analyzer position at once.
 
@@ -162,6 +164,7 @@ note = "vpath_length_m/hpath_length_m marked 'to be verified' in the Fortran sou
 [csat3]
 kind = "sonic"
 firm = "csi"
+diagnostic_flag_mask = 0xF000
 north_adjust_deg = -180.0
 path_length_vertical_m = 0.115
 path_length_horizontal_m = 0.058

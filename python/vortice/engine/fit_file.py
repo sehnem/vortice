@@ -35,7 +35,6 @@ import tomli_w
 from ..config.loader import Config
 
 FORMAT_VERSION = 1
-KINDS = ("planar_fit", "timelag_optimization", "spectral_assessment")
 
 
 class FitMismatch(ValueError):
